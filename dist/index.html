@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Stockfish destekli satranç analizi ve çalışma planı.">
+  <title>Satranç Koçu</title>
+  <link rel="icon" href="assets/wn.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#icerik">İçeriğe geç</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="#genel"><span class="brand-icon" aria-hidden="true"><img src="assets/wn.png" alt=""></span><span id="brand-name">Satranç Koçu</span></a>
+      <nav aria-label="Ana menü">
+        <a href="#genel" data-tab="genel">Genel bakış</a>
+        <a href="#maclar" data-tab="maclar">Maç arşivi</a>
+        <a href="#plan" data-tab="plan">Çalışma planı</a>
+      </nav>
+      <a class="avatar" id="profile-link" aria-label="Chess.com profili" target="_blank" rel="noopener" hidden></a>
+    </div>
+  </header>
+  <main id="icerik" class="wrap">
+    <div id="load-status" role="status">Analiz yükleniyor…</div>
+    <div id="app" hidden>
+      <section id="genel" data-view>
+        <div class="hero">
+          <div>
+            <div class="hero-meta"><span class="signal"></span> Rapid <span class="meta-dot"></span> 10+0</div>
+            <h1 id="profile-name">Satranç analizi</h1>
+            <p>Maç analizin ve kişisel çalışma planın.</p>
+          </div>
+          <div class="hero-date"><span>Analiz dönemi</span><strong id="date-range"></strong></div>
+        </div>
+        <div class="stats" id="stats" aria-label="Maç istatistikleri"></div>
+        <div class="section-head">
+          <div><h2>Kritik anlar</h2><p>Kendi maçlarından seçilen pozisyonları adım adım incele.</p></div>
+          <a class="text-link" href="#maclar">Tüm maçlar</a>
+        </div>
+        <div class="analysis-grid">
+          <div class="card board-card">
+            <div class="board-hd"><div><strong id="feature-match"></strong><small id="feature-meta"></small></div><button id="feature-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
+            <div class="board-wrap"><div class="board" id="feature-board" role="img"></div></div>
+            <div class="board-controls">
+              <button class="small-btn" id="feature-prev" type="button">Önceki</button>
+              <span id="feature-position" aria-live="polite"></span>
+              <button class="small-btn" id="feature-next" type="button">Sonraki</button>
+            </div>
+          </div>
+          <div class="card insight-card">
+            <div class="insight-heading"><span class="section-label">Haftanın odağı</span><h3 id="focus-title">Üstünlüğü koru</h3><p id="focus-summary"></p></div>
+            <div id="feature-select" class="feature-select" aria-label="İncelenecek pozisyonlar"></div>
+            <div class="move-detail">
+              <div class="move-pair"><div><span>Oynadığın</span><strong id="played"></strong></div><div><span>Stockfish önerisi</span><strong id="best"></strong></div></div>
+              <p id="feature-note"></p>
+            </div>
+            <div class="detail-links"><button type="button" class="text-link" id="feature-open">Maçı incele</button><a id="chess-link" href="#" target="_blank" rel="noopener">Chess.com’da aç</a></div>
+          </div>
+        </div>
+        <div class="lower-grid">
+          <div class="card trend-card">
+            <div class="section-label">Puan geçmişi</div><h3>Rapid puanın</h3>
+            <canvas id="rating-chart" role="img" aria-label="Son 30 maç boyunca rapid puanının grafiği"></canvas>
+            <div class="chart-labels"><span id="chart-start"></span><span id="chart-end"></span></div>
+          </div>
+          <div class="card action-card">
+            <span class="section-label">7 gün · Günde 20 dakika</span><h3>Taş güvenliği çalış</h3>
+            <p>Rakibin şah çekişlerini, alışlarını ve tehditlerini kontrol etmeyi kendi maçlarında çalış.</p>
+            <a class="primary" href="#plan">Çalışma planını aç</a>
+          </div>
+        </div>
+      </section>
+      <section id="maclar" data-view hidden>
+        <div class="page-hero"><h1>Maç arşivi</h1><p id="archive-description">Tamamlanmış puanlı rapid maçların.</p></div>
+        <div class="archive-grid">
+          <div class="card archive-list-card">
+            <div class="list-head"><h2>Maçlar</h2><label class="visually-hidden" for="result-filter">Sonuca göre filtrele</label><select id="result-filter"><option value="all">Tüm sonuçlar</option><option value="win">Galibiyet</option><option value="loss">Mağlubiyet</option><option value="draw">Beraberlik</option></select></div>
+            <div id="game-list" class="game-list" aria-label="Maç listesi"></div>
+          </div>
+          <div class="card board-card archive-board">
+            <div class="board-hd"><div><strong id="archive-match"></strong><small id="archive-meta"></small></div><button id="archive-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
+            <div class="board-wrap"><div class="board" id="archive-position" role="img"></div></div>
+            <div class="board-controls"><button class="small-btn" id="archive-prev" type="button">Önceki</button><span id="archive-current" aria-live="polite"></span><button class="small-btn" id="archive-next" type="button">Sonraki</button></div>
+            <div class="replay-meta"><span id="evaluation"></span><a class="text-link" id="archive-link" target="_blank" rel="noopener">Chess.com’da aç</a></div>
+            <div id="move-list" class="move-list" aria-label="Maç hamleleri"></div>
+          </div>
+        </div>
+      </section>
+      <section id="plan" data-view hidden>
+        <div class="page-hero"><h1>Çalışma planı</h1><p>Bir hafta boyunca, günde 20 dakika.</p></div>
+        <div class="plan-grid">
+          <div class="card plan-card">
+            <div class="list-head"><h2>Haftalık plan</h2><span id="plan-count" aria-live="polite"></span></div>
+            <div class="progress-track" aria-hidden="true"><span id="plan-progress"></span></div>
+            <div id="plan-days"></div>
+          </div>
+          <div class="card practice-card">
+            <span class="section-label">Kendi maçlarından</span><h2>Tahta alıştırması</h2>
+            <p id="practice-timing"></p>
+            <div class="board-wrap"><div class="board" id="practice-board" role="img"></div></div>
+            <p id="practice-solution" class="solution" hidden></p>
+            <div class="practice-controls"><button class="primary" id="practice-reveal" type="button" aria-expanded="false" aria-controls="practice-solution">Çözümü göster</button><button class="small-btn" id="practice-next" type="button">Sonraki pozisyon</button></div>
+          </div>
+        </div>
+        <p id="puzzle-summary" class="plan-note"></p>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap footer"><span id="snapshot">Chess.com arşivi · Stockfish</span><label class="text-link upload" for="report-upload">Rapor yükle<input type="file" id="report-upload" accept="application/json,.json"></label></footer><p id="upload-message" class="wrap upload-message" role="status"></p>
+</body>
+</html>

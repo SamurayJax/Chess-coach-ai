@@ -1,0 +1,12 @@
+# Local analysis snapshots, caches and credentials
+/dist/data.json
+/rapor.json
+/reports/
+/.data/
+*.db
+*.sqlite
+*.sqlite3
+*.pgn
+.env
+.env.*
+__pycache__/

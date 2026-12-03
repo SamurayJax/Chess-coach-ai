@@ -1,0 +1,169 @@
+{
+  "username": "OrnekOyuncu",
+  "rating": null,
+  "puzzleBest": null,
+  "games": [
+    {
+      "id": "demo-1",
+      "link": null,
+      "opponent": "Demo Rakip A",
+      "opponentRating": null,
+      "rating": null,
+      "color": "white",
+      "result": "loss",
+      "opening": "Şah piyonu kanadının açılması",
+      "date": "2026-01-02",
+      "frames": [
+        [
+          "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
+          "f3",
+          "f2f3",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR",
+          "e5",
+          "e7e5",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR",
+          "g4",
+          "g2g4",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR",
+          "Qh4#",
+          "d8h4",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR",
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "id": "demo-2",
+      "link": null,
+      "opponent": "Demo Rakip B",
+      "opponentRating": null,
+      "rating": null,
+      "color": "white",
+      "result": "win",
+      "opening": "Fil açılışı",
+      "date": "2026-01-01",
+      "frames": [
+        [
+          "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
+          "e4",
+          "e2e4",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR",
+          "e5",
+          "e7e5",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR",
+          "Bc4",
+          "f1c4",
+          null,
+          null,
+          null
+        ],
+        [
+          "rnbqkbnr/pppp1ppp/8/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR",
+          "Nc6",
+          "b8c6",
+          null,
+          null,
+          null
+        ],
+        [
+          "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR",
+          "Qh5",
+          "d1h5",
+          null,
+          null,
+          null
+        ],
+        [
+          "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR",
+          "Nf6",
+          "g8f6",
+          null,
+          null,
+          null
+        ],
+        [
+          "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR",
+          "Qxf7#",
+          "h5f7",
+          null,
+          null,
+          null
+        ],
+        [
+          "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR",
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ]
+    }
+  ],
+  "record": {
+    "W": 1,
+    "D": 0,
+    "L": 1
+  },
+  "winning": {
+    "games_reaching_winning_position": null,
+    "of_which_not_won": null
+  },
+  "clock": {
+    "total": null,
+    "with_plenty_of_time": null
+  },
+  "featured": [
+    {
+      "gameId": "demo-1",
+      "ply": 3,
+      "title": "Şahının çevresini koru",
+      "best": "e4",
+      "bestUci": "e2e4",
+      "note": "2.g4, siyah vezirin h4 üzerinden mat etmesine izin verir. 2.e4 sonrası ...Qh4+ gelirse 3.g3 ile şah çekişini kesebilirsin."
+    },
+    {
+      "gameId": "demo-2",
+      "ply": 5,
+      "title": "Önce hafif taşlarını geliştir",
+      "best": "Nf3",
+      "bestUci": "g1f3",
+      "note": "3.Nf3, veziri erken çıkarmadan bir atı geliştirir ve e5 piyonuna baskı yapar."
+    }
+  ],
+  "demo": true
+}
