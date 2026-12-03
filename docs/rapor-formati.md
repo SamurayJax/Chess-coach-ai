@@ -39,3 +39,10 @@ Her maç `id`, `opponent`, `opening` ve `date` metinlerini içerir. Tarih `YYYY-
 `focus` isteğe bağlıdır. `title` çalışma odağının başlığı, `summary` bunun rapordan gelen gerekçesidir.
 `plan`, gün sırasıyla tam yedi nesne içeren isteğe bağlı bir dizidir. Her öğe `title` ve `details` metinlerini içerir.
 `details` günde toplam 20 dakikayı paylaşan uygulama adımlarını içerir. Bu alanlar verilmediğinde arayüz yerleşik planı kullanır.
+
+
+## Motor ve otomatik yenileme
+
+`game.timeControl` isteğe bağlıdır. Örneğin `"600"` 10+0, `"900+10"` 15+10 anlamına gelir.
+Standart başlangıçtan farklı konumla başlayan maçlar için `game.startFen` alanına altı bölümlü tam FEN yaz. Arayüz, motoru çalıştırmadan önce oynanan UCI hamlelerini başlangıçtan tekrar oynatır ve taş dizilimini raporla karşılaştırır.
+`coachUpdate` isteğe bağlıdır. `updatedAt` ISO 8601 zamanını, `text` kısa koçluk yorumunu, `provider` ise `local-baseline` ya da `configured-command` kaynağını belirtir. Bu alan varsa yorum **Genel bakış** ekranında görünür.

@@ -197,3 +197,29 @@ select{padding:6px 7px;border:1px solid #3c4b45;border-radius:7px;background:#20
 .upload-message:empty{display:none}
 .upload-message{color:var(--muted);font-size:.87rem;padding-bottom:15px}
 .empty-message{color:var(--muted);font-size:.9rem;padding:10px 2px}
+
+.archive-practice{display:inline-block;margin:12px 2px 0}
+.engine-panel{padding:12px;margin-top:12px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.engine-heading,.engine-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.engine-heading strong{font-size:.92rem}
+.engine-heading .text-link{font-size:.75rem}
+.engine-controls{justify-content:flex-start;margin-top:8px}
+.engine-status{color:var(--muted);font-size:.8rem;margin-top:7px;min-height:1.2em}
+.engine-status:empty,.engine-lines:empty{display:none}
+.engine-lines{display:grid;gap:5px;margin:8px 0 0;padding:0;list-style:none;font-size:.82rem}
+.engine-lines li{display:grid;grid-template-columns:repeat(2,minmax(0,auto));justify-content:start;gap:10px}
+.engine-lines li strong{color:var(--accent);white-space:nowrap}
+.engine-lines li span{color:var(--text)}
+.mistake-practice{margin-top:17px;scroll-margin-top:14px}
+
+.refresh-note{margin:0 0 8px;color:var(--muted);font-size:.82rem}
+.refresh-note:empty{display:none}
+.coach-update{margin-top:13px;padding:15px 17px}
+.coach-update h2{font-size:1.15rem;margin-top:4px}
+.coach-update p{margin-top:5px;color:var(--muted)}
+@media(max-width:550px){.hero-date{flex-wrap:wrap}.hero-date button{flex-basis:100%;text-align:left}}
+
+.section-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px 16px;flex-wrap:wrap}
+@media(max-width:550px){.section-actions{flex-direction:column;align-items:flex-end;gap:3px}.section-actions .text-link{font-size:.77rem}}
+
+#hero-time{display:inline-flex;align-items:center;gap:8px}

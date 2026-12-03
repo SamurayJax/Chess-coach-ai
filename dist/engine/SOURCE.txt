@@ -1,0 +1,25 @@
+Stockfish.js 19.0.1 Lite Single
+==============================
+
+stockfish-19-lite-single.js and stockfish-19-lite-single.wasm are unchanged
+release files licensed under GNU GPL v3. See Copying.txt and AUTHORS.
+
+Release and binary checksums:
+https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.1
+JS SHA-256: ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a
+WASM SHA-256: ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de
+
+Corresponding source and build files are distributed alongside the binaries
+as stockfish-19.0.1-source.tar.gz and nn-61e7af4bb97d.nnue. Upstream copies for
+this exact release:
+https://codeload.github.com/nmrugg/stockfish.js/tar.gz/refs/tags/v19.0.1
+Bundled Lite NNUE build input:
+https://tests.stockfishchess.org/api/nn/nn-61e7af4bb97d.nnue
+NNUE SHA-256: 61e7af4bb97d51eeeb25d322916f86513b5cd3a827ce189c98c6e31946f99e5b
+
+See the release source's README.md and build.js. With Emscripten 6.0.9:
+node build.js --lite --single-threaded --no-split -f
+
+The adjacent vendor directory contains chess.js 1.4.0, separately licensed
+under BSD-2-Clause. See vendor/LICENSE-chess.js.txt.
+https://github.com/jhlywa/chess.js/tree/v1.4.0

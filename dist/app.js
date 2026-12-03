@@ -146,6 +146,8 @@ function drawBoard(host, game, index, flip, marks = {}) {
   }));
   host.setAttribute("aria-label", "Satranç tahtası. " + pieces.join(", "));
   host.replaceChildren(cells);
+  host.coachPosition = { game, index, flip, marks };
+  host.dispatchEvent(new CustomEvent("coach:board-drawn", { bubbles: true, detail: host.coachPosition }));
 }
 
 function renderOverview() {
@@ -155,6 +157,10 @@ function renderOverview() {
   $("profile-link").setAttribute("aria-label", data.username + " Chess.com profili");
   setLink($("profile-link"), data.demo ? null : "https://www.chess.com/member/" + encodeURIComponent(data.username));
   document.title = $("brand-name").textContent + " · " + data.username;
+  const formats = new Set(games.map((game) => game.timeControl));
+  const timeControl = formats.size === 1 ? games[0].timeControl?.match?.(/^(\d+)(?:\+(\d+))?$/) : null;
+  $("hero-time").hidden = !timeControl;
+  if (timeControl) $("hero-time-value").textContent = Number(timeControl[1]) / 60 + "+" + (timeControl[2] || "0");
   $("date-range").textContent = dateLabel(games.at(-1).date, true) + " – " + dateLabel(games[0].date);
   $("snapshot").textContent = data.demo ? "Kurmaca örnek rapor" : "Chess.com arşivi · " + dateLabel(games[0].date);
   $("archive-description").textContent = games.length + " tamamlanmış puanlı rapid maç.";
@@ -170,13 +176,21 @@ function renderOverview() {
     ["Rapid puanı", showRating ? data.rating : "—", data.demo ? "Kurmaca rapor" : "Arşivdeki son puan"],
     ["İncelenen maç", games.length, record.win + " G · " + record.draw + " B · " + record.loss + " M"],
     ["Üstünken kazanılamayan", showConversion ? notWon + " / " + reached : "—", "Belirgin üstünlük görülen maçlar"],
-    ["Süre varken ağır hata", showClock ? ample + " / " + total : "—", "Saatte en az 2 dk 30 sn vardı"],
+    ["Süre varken ağır hata", showClock ? ample + " / " + total : "—", "Başlangıç süresinin en az %25’i varken"],
   ];
   $("stats").replaceChildren(...stats.map(([name, value, details]) => {
     const card = element("div", "stat");
     card.append(element("span", "stat-label", name), element("strong", "stat-value", value), element("small", "", details));
     return card;
   }));
+  const update = data.coachUpdate;
+  $("coach-update").hidden = typeof update?.text !== "string" || !update.text.trim();
+  if (!$("coach-update").hidden) {
+    $("coach-update-text").textContent = update.text;
+    const date = new Date(update.updatedAt);
+    $("coach-update-meta").textContent = (["ai", "configured-command"].includes(update.provider) ? "Yapay zekâ yorumu" : "Otomatik analiz özeti")
+      + (Number.isNaN(date.valueOf()) ? "" : " · " + date.toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }));
+  }
   $("focus-title").textContent = typeof data.focus?.title === "string" ? data.focus.title : "Üstünlüğü koru";
   $("focus-summary").textContent = typeof data.focus?.summary === "string" ? data.focus.summary : showConversion && reached
     ? "Analiz, belirgin üstünlük yakaladığın " + reached + " maçın " + notWon + "’unda galibiyet gelmediğini gösteriyor."
@@ -311,6 +325,7 @@ function renderArchive() {
   if (!games.length) {
     $("game-list").replaceChildren(element("p", "empty-message", "Bu sonuçla biten maç yok."));
     $("archive-position").closest(".archive-board").hidden = true;
+    window.dispatchEvent(new Event("coach:archive-position"));
     return;
   }
   $("archive-position").closest(".archive-board").hidden = false;
@@ -368,6 +383,7 @@ function renderArchivePosition() {
   $("archive-prev").disabled = archiveStep === 0;
   $("archive-next").disabled = archiveStep === game.frames.length - 1;
   $("evaluation").textContent = evaluationLabel(game.frames[archiveStep]);
+  window.dispatchEvent(new Event("coach:archive-position"));
   [...$("move-list").children].forEach((btn, idx) => {
     const active = idx + 1 === archiveStep;
     btn.classList.toggle("current", active);
@@ -431,6 +447,7 @@ function renderPractice(revealed = false) {
 
 function activeTab() {
   const hash = location.hash.slice(1);
+  if (hash === "hatalar") return "plan";
   return ["genel", "maclar", "plan"].includes(hash) ? hash : "genel";
 }
 
@@ -451,11 +468,14 @@ function showTab(scroll = false) {
     } else renderArchive();
   } else if (tab === "plan") renderPlan();
   else drawRating();
-  if (scroll) window.scrollTo(0, 0);
+  window.dispatchEvent(new CustomEvent("coach:view", { detail: tab }));
+  if (location.hash === "#hatalar") $("mistake-practice").scrollIntoView?.({ block: "start" });
+  else if (scroll) window.scrollTo(0, 0);
 }
 
 function prepare(snapshot) {
   setSnapshot(snapshot);
+  window.dispatchEvent(new Event("coach:snapshot"));
   $("load-status").hidden = true;
   $("app").hidden = false;
   renderOverview();
@@ -478,6 +498,64 @@ $("practice-reveal").addEventListener("click", () => renderPractice($("practice-
 window.addEventListener("hashchange", () => showTab(true));
 window.addEventListener("resize", () => { if (data && activeTab() === "genel") drawRating(); });
 let selectedFile = false;
+let refreshPending = false;
+let lastRefresh = 0;
+
+function sameReport(a, b) {
+  return a?.username === b?.username
+    && a?.coachUpdate?.updatedAt === b?.coachUpdate?.updatedAt
+    && a?.games?.length === b?.games?.length
+    && a?.games?.[0]?.id === b?.games?.[0]?.id;
+}
+
+async function refreshReport(quiet = false) {
+  if (refreshPending || (quiet && (selectedFile || Date.now() - lastRefresh < 60000))) return;
+  refreshPending = true;
+  lastRefresh = Date.now();
+  const feedback = $("refresh-note");
+  if (!quiet) feedback.textContent = "Yerel rapor kontrol ediliyor…";
+  try {
+    const response = await fetch("data.json", { cache: "no-store" });
+    if (!response.ok) {
+      if (!quiet) feedback.textContent = "Yerel rapor bulunamadı. Rapor yükle ile bir JSON dosyası açabilirsin.";
+      return;
+    }
+    const snapshot = await response.json();
+    if (quiet && (!data || selectedFile || snapshot.username !== data.username)) return;
+    if (!sameReport(data, snapshot)) {
+      prepare(snapshot);
+      selectedFile = false;
+      if (!quiet) feedback.textContent = "Yeni rapor açıldı.";
+    } else if (!quiet) feedback.textContent = "Açık olan rapor zaten güncel.";
+  } catch {
+    if (!quiet) feedback.textContent = "Rapor okunamadı. Biraz sonra yeniden dene.";
+  } finally {
+    refreshPending = false;
+  }
+}
+
+$("copy-summary").addEventListener("click", async () => {
+  if (!data) return;
+  const text = [
+    "Tamamlanmış rapid maçları: " + data.games.length,
+    "Analiz dönemi: " + $("date-range").textContent,
+    ...[...$("stats").children].filter((card) => card.querySelector(".stat-value").textContent !== "—")
+      .map((card) => card.querySelector(".stat-label").textContent + ": " + card.querySelector(".stat-value").textContent),
+    typeof data.coachUpdate?.text === "string" ? "Son özet: " + data.coachUpdate.text : "",
+    "Bu verilere dayanarak önümüzdeki hafta için kısa bir çalışma planı yaz.",
+  ].filter(Boolean).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    $("summary-note").textContent = "Koçluk özeti panoya kopyalandı.";
+  } catch {
+    $("summary-note").textContent = "Panoya erişilemedi. İstatistikleri ekrandan seçip kopyalayabilirsin.";
+  }
+});
+
+$("refresh-report").addEventListener("click", () => refreshReport());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshReport(true);
+});
 $("report-upload").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
@@ -491,6 +569,15 @@ $("report-upload").addEventListener("change", async (event) => {
     event.target.value = "";
   }
 });
+
+window.chessCoach = {
+  getData: () => data,
+  drawBoard,
+  getArchive: () => {
+    const game = data && archiveGame();
+    return game && !$("archive-position").closest(".archive-board").hidden ? { game, index: archiveStep } : null;
+  },
+};
 
 async function start() {
   for (const path of ["data.json", "demo.json"]) {

@@ -1,6 +1,18 @@
 # Chess Coach AI
 
-Chess.com maçlarını bir yapay zekâ asistanıyla analiz edip sonuçları kendi tarayıcında açabileceğin bir satranç arayüzü. Maçları tahtada inceleyebilir, kritik hamleleri tekrar oynayabilir ve haftalık çalışma planını takip edebilirsin.
+Chess.com maçlarını bir yapay zekâ asistanıyla analiz edip kendi tarayıcında açabileceğin bir satranç arayüzü. Maçları hamle hamle inceleyebilir, kritik konumları tekrar oynayabilir ve haftalık çalışma planını takip edebilirsin.
+
+*Chess.com game review, Stockfish analysis, and a personal study plan in your browser.*
+
+## Nereden başlamak istersin?
+
+| Amaç | İzlenecek yol |
+| --- | --- |
+| Arayüzü denemek | [Yerelde çalıştır](#yerelde-çalıştır) ve açılışta gelen kurmaca demo maçlarını incele. |
+| Kendi maçlarımı incelemek | [Hazır promptu](#asistana-verilecek-prompt) kullan ve çıkan JSON dosyasını **Rapor yükle** ile aç. |
+| Bir arşiv konumunu yeniden değerlendirmek | Maç arşivinde herhangi bir hamleyi seçip **Konumu analiz et** düğmesine bas. [Mimari](docs/mimari.md) |
+| Raporu düzenli yenilemek | [Yerel yenileyiciyi](docs/otomasyon.md) elle veya sekiz saatte bir çalıştır. |
+| Kendi sürümümü geliştirmek | GitHub’da **Fork** seçeneğini kullan, fork’u klonla ve [katkı rehberine](CONTRIBUTING.md) bak. |
 
 ## Yerelde çalıştır
 
@@ -11,8 +23,9 @@ Chess.com maçlarını bir yapay zekâ asistanıyla analiz edip sonuçları kend
    python -m http.server 8765 --bind 127.0.0.1 --directory dist
    ```
 
-3. Tarayıcıdan [Chess Coach AI](http://127.0.0.1:8765) adresini aç.
-4. Aşağıdaki promptu, yerel dosyalara ve komut satırına erişebilen asistanına ver. Üretilen JSON dosyasını arayüzde **Rapor yükle** ile aç.
+3. Tarayıcıdan [Chess Coach AI](http://127.0.0.1:8765) adresini aç. Kurmaca demo maçlarından birini seçebilir veya kendi JSON raporunu yükleyebilirsin.
+
+**Çalışma planı → Hatalarından bulmaca** kaybettiğin maçlardan pozisyon seçer. Arşivde ve bulmacalarda **Düz ok** ve **At oku** ile aday hamleleri işaretleyebilirsin. Stockfish 19 Lite tek iş parçacığıyla cihazında çalışır. Motorun yaklaşık 1,9 MB’lık dosyaları ilk analiz isteğinde yüklenir.
 
 ## Asistana verilecek prompt
 
@@ -42,6 +55,12 @@ yalnızca uygulama kodunu ve kurgusal örnek veriyi kullan.
 
 ## Veriler
 
-Arayüz, seçtiğin rapor dosyasını tarayıcıda işler. Çalışma planında işaretlediğin günler aynı tarayıcıda saklanır. API sorguları ve Stockfish analizi, seçtiğin asistanın çalıştığı ortamda yürütülür. Açık kaynak katkılarında arayüzü sınamak için kurgusal veri kullan.
+Arayüz, seçtiğin rapor dosyasını tarayıcıda işler. Çalışma planında işaretlediğin günler aynı tarayıcıda saklanır. Arşivde seçili konumun analizi tarayıcıda çalışır. Yeni maç grubunu analiz etmek için asistanını veya yerel rapor yenileyiciyi kullan. Açık kaynak katkılarında arayüzü sınamak için kurgusal veri kullan.
 
 Raporun alanları için [JSON şemasına](docs/rapor-formati.md) bak.
+
+## Geliştirme
+
+Arayüz düz HTML, CSS ve JavaScript kullanır. Maç verisi üretmek, arayüzü değiştirmek ve arayüzü güncellemek için [mimari ve güncelleme rehberine](docs/mimari.md) bak. Bir hata düzeltmek veya özellik önermek için [katkı rehberini](CONTRIBUTING.md) izle.
+
+Arayüz kodu [MIT lisansıyla](LICENSE) sunulur. Stockfish ve varlıkların lisansları kendi dağıtımlarıyla birlikte gelir.
