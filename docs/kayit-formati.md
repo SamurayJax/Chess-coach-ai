@@ -12,6 +12,8 @@ Koçluk kaydı profilini, tarihli puan ölçümlerini, plan sürümlerini ve sea
 
 Kayıt klasörünü kurulumda sen seçersin. Varsayılan `.chess-coach/kayit` klasörüdür. Bir Obsidian vault'undaki proje klasörünü de seçebilirsin, o zaman özet notu vault'ta görünür. Klasörü sonradan değiştirmek için iki dosyayı yeni yere taşı ve `config.json` içindeki `recordDir` değerini güncelle. Windows yolunu JSON içinde `C:/Klasör/Alt` ya da `C:\\Klasör\\Alt` biçiminde yaz. Kayıt klasörünü `.chess-coach/` içinde ya da repo dışında tut.
 
+Aynı klasörde antrenman seti ve sonuç günlüğü de durur. Bunlar için [antrenman biçimine](antrenman-formati.md) bak.
+
 ## Komutlar
 
 ```sh

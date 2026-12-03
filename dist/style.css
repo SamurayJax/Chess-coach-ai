@@ -210,7 +210,6 @@ select{padding:6px 7px;border:1px solid #3c4b45;border-radius:7px;background:#20
 .engine-lines li{display:grid;grid-template-columns:repeat(2,minmax(0,auto));justify-content:start;gap:10px}
 .engine-lines li strong{color:var(--accent);white-space:nowrap}
 .engine-lines li span{color:var(--text)}
-.mistake-practice{margin-top:17px;scroll-margin-top:14px}
 
 .refresh-note{margin:0 0 8px;color:var(--muted);font-size:.82rem}
 .refresh-note:empty{display:none}
@@ -234,3 +233,13 @@ select{padding:6px 7px;border:1px solid #3c4b45;border-radius:7px;background:#20
 .coach-periods b{color:var(--text);font-size:.92rem}
 .coach-periods small{color:var(--accent);font-size:.76rem;font-weight:600}
 .coach-criterion{font-size:.8rem}
+.archive-mistakes{margin-top:12px}
+.mistake-head{font-size:.86rem;margin:0 0 6px;color:var(--muted);font-weight:700}
+.mistake-rows{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.mistake-rows li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px;border:1px solid transparent;border-radius:7px;background:#121a1a}
+.mistake-rows li.current{border-color:#9bdbb6}
+.mistake-jump{display:flex;align-items:baseline;gap:9px;min-width:0;border:0;background:none;color:var(--text);padding:2px 0;font-size:.82rem;text-align:left}
+.mistake-jump b{color:var(--bad);white-space:nowrap}
+.mistake-jump small{color:var(--muted)}
+.mistake-rows .text-link{font-size:.78rem}
+.mistake-empty{margin:0;color:var(--muted);font-size:.82rem}

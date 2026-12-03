@@ -9,21 +9,23 @@ from __future__ import annotations
 
 import argparse
 import http.client
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
-import os
 from pathlib import Path
-import re
 import sys
-from tempfile import NamedTemporaryFile
 import urllib.error
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / ".chess-coach" / "config.json"
+# `python -I` and importlib loaders do not put this folder on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from coach_lib import (  # noqa: F401  (re-exported for callers that load this script as a module)
+    CHAT_PRESETS, CONFIG, PLAYER, RESULTS_NAME, ROOT, TRAINING_NAME, RecordError, chat_problems, count_types,
+    due_count, dump, integer, is_date, load_config, load_training, one_of, read_events, read_json, record_dir,
+    report_game_ids, results_summary, text, texts, today, write_atomic,
+)
+
 RECORD_NAME = "satranc-kaydi.json"
 SUMMARY_NAME = "satranc-ozeti.md"
-PLAYER = re.compile(r"[a-zA-Z0-9_-]{2,40}")
 TEMPOS = {"rapid": "chess_rapid", "blitz": "chess_blitz", "bullet": "chess_bullet", "daily": "chess_daily"}
 API = "https://api.chess.com/pub/player/{}/stats"
 STAGES = {
@@ -32,87 +34,6 @@ STAGES = {
     "plan": "Profil hazır, plan yok. İlk planı yaz ve `apply` çalıştır.",
     "devam": "Kaldığın yerden devam et. Son seansı ve sonraki adımı göster.",
 }
-
-
-class RecordError(Exception):
-    pass
-
-
-def today() -> str:
-    return date.today().isoformat()
-
-
-def is_date(value) -> bool:
-    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        return False
-    try:
-        date.fromisoformat(value)
-    except ValueError:
-        return False
-    return True
-
-
-def text(value, limit: int = 2000) -> bool:
-    return isinstance(value, str) and 0 < len(value.strip()) <= limit
-
-
-def integer(value, low: int, high: int) -> bool:
-    return type(value) is int and low <= value <= high
-
-
-def one_of(value, choices) -> bool:
-    return isinstance(value, str) and value in choices
-
-
-def texts(value, limit: int) -> bool:
-    return value is None or (isinstance(value, list) and all(text(item, limit) for item in value))
-
-
-def write_atomic(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    pending = None
-    try:
-        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False) as handle:
-            pending = Path(handle.name)
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        pending.replace(path)
-    finally:
-        if pending:
-            pending.unlink(missing_ok=True)
-
-
-def dump(value) -> str:
-    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
-
-
-def read_json(path: Path, label: str):
-    try:
-        # utf-8-sig also reads files that a Windows editor saved with a byte order mark.
-        return json.loads(path.read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        raise RecordError(f"{label} bulunamadı: {path}") from None
-    except (ValueError, RecursionError) as error:
-        raise RecordError(f"{label} geçerli UTF-8 JSON değil: {path} ({error})") from None
-
-
-def load_config(path: Path) -> dict:
-    config = read_json(path, "Kurulum dosyası")
-    if (not isinstance(config, dict) or not isinstance(config.get("username"), str)
-            or not PLAYER.fullmatch(config["username"]) or not text(config.get("recordDir"), 500)):
-        raise RecordError(f"Kurulum dosyasında kullanıcı adı veya kayıt klasörü geçersiz: {path}")
-    return config
-
-
-def record_dir(config: dict) -> Path:
-    try:
-        folder = Path(config["recordDir"]).expanduser()
-        folder = folder if folder.is_absolute() else ROOT / folder
-        folder.exists()
-    except (RuntimeError, ValueError) as error:
-        raise RecordError(f"Kayıt klasörü kullanılamıyor: {config['recordDir']} ({error})") from None
-    return folder
 
 
 def check_profile(profile, problems: list[str]) -> None:
@@ -262,7 +183,46 @@ def coach_block(record: dict) -> dict:
     return block
 
 
-def summary(record: dict) -> str:
+def practice_state(config: dict, on: date | None = None) -> dict:
+    """Training set and results log next to the record; problems are reported, not raised."""
+    on = on or date.today()
+    folder = record_dir(config)
+    info = {"training": None, "trainingError": None, "events": [], "set": None,
+            "reportGames": report_game_ids(ROOT / "dist" / "data.json")}
+    try:
+        info["set"] = load_training(folder, config["username"])
+    except RecordError as error:
+        lines = str(error).splitlines()
+        info["trainingError"] = " ".join(lines[:2]) + (f" (+{len(lines) - 2} sorun)" if len(lines) > 2 else "")
+    if info["set"]:
+        info["training"] = {"title": info["set"]["title"], "items": len(info["set"]["items"])}
+    info["events"] = read_events(folder / RESULTS_NAME)
+    info["due"] = due_count(info["events"], on, info["set"], info["trainingError"] is None, info["reportGames"])
+    return info
+
+
+def practice_lines(practice: dict | None, on: date) -> list[str]:
+    lines = ["## Antrenman"]
+    if practice is None:
+        return lines + ["Antrenman bilgisi yok."]
+    if practice["trainingError"]:
+        lines.append(f"Set okunamadı: {practice['trainingError']}")
+    elif practice["training"]:
+        lines.append(f"- **Set** {practice['training']['title']} ({practice['training']['items']} öğe)")
+    else:
+        lines.append("- **Set** henüz yok")
+    valid = practice["trainingError"] is None
+    week = results_summary(practice["events"], practice["set"], on, on - timedelta(days=6), valid, practice["reportGames"])["totals"]
+    lines.append(f"- **Son 7 gün** {week['solved']} çözüldü, {week['failed']} çözülemedi")
+    lines.append(f"- **Bugün tekrar** {practice['due']} öğe")
+    notes = results_summary(practice["events"], practice["set"], on, set_valid=valid, report_games=practice["reportGames"])["notes"][:5]
+    if notes:
+        lines.append("- **Son notlar**")
+        lines += [f"  - {n['date']} · {n['title'] or n['itemId']} · {n['reason']}: {n['text']}" for n in notes]
+    return lines
+
+
+def summary(record: dict, practice: dict | None = None, on: date | None = None) -> str:
     lines = [f"# Satranç koçu kaydı · {record['username']}", "",
              f"Bu not `{RECORD_NAME}` dosyasından üretilir. Değişikliği kayıt dosyasında yap.", ""]
     profile = record["profile"]
@@ -319,6 +279,7 @@ def summary(record: dict) -> str:
                     lines.append(f"  - {label}: " + "; ".join(session[field]))
     else:
         lines.append("Henüz seans kaydı yok.")
+    lines += [""] + practice_lines(practice, on or date.today())
     lines += ["", "## Sonraki adım", record.get("nextStep") or "Belirlenmedi.", ""]
     return "\n".join(lines)
 
@@ -368,6 +329,10 @@ def cmd_status(args) -> int:
             "lastSession": max(record["sessions"], key=lambda s: s["date"], default=None),
             "nextStep": record.get("nextStep"),
         }
+        practice = practice_state(config)
+        info["training"] = practice["training"]
+        info["trainingError"] = practice["trainingError"]
+        info["results"] = {"events": len(practice["events"]), "due": practice["due"]}
     if args.json:
         print(dump(info), end="")
         return 0
@@ -386,6 +351,13 @@ def cmd_status(args) -> int:
         print(f"Plan: sürüm {plan['version']} · {plan['date']} · {plan['focus']['title']}")
     if info["lastSession"]:
         print(f"Son seans: {info['lastSession']['date']} · {info['lastSession']['summary']}")
+    if info["trainingError"]:
+        print(f"Antrenman seti: geçersiz · {info['trainingError']}")
+    elif info["training"]:
+        print(f"Antrenman seti: {info['training']['title']} · {info['training']['items']} öğe")
+    else:
+        print("Antrenman seti: yok")
+    print(f"Sonuçlar: {info['results']['events']} olay · bugün tekrar edilecek {info['results']['due']} öğe")
     print(f"Sonraki adım: {info['nextStep'] or 'belirlenmedi'}")
     return 0
 
@@ -443,7 +415,7 @@ def cmd_rating(args) -> int:
 def cmd_apply(args) -> int:
     config = load_config(args.config)
     path, record = load_record(config)
-    write_atomic(path.with_name(SUMMARY_NAME), summary(record))
+    write_atomic(path.with_name(SUMMARY_NAME), summary(record, practice_state(config)))
     print(f"Özet yazıldı: {path.with_name(SUMMARY_NAME)}")
     if not record["plans"]:
         print("Henüz plan yok, arayüz raporu değiştirilmedi.")
@@ -485,6 +457,131 @@ def cmd_check(args) -> int:
     return 0
 
 
+TYPE_LABELS = {"puzzle": "bulmaca", "lesson": "açılış dersi", "sparring": "analiz maçı"}
+REASONS = {"mistake": "hatadan sonra", "review-failed": "tekrar çözülemedi", "free": "serbest"}
+OUTCOMES = {"win": "kazandı", "loss": "kaybetti", "draw": "berabere", "abandoned": "yarıda bıraktı"}
+
+
+def cmd_training(args) -> int:
+    if args.file:
+        training = load_training(args.file.parent, None, args.file)
+        if training is None:
+            raise RecordError(f"Antrenman seti bulunamadı: {args.file}")
+        where = args.file
+    else:
+        config = load_config(args.config)
+        where = record_dir(config) / TRAINING_NAME
+        training = load_training(where.parent, config["username"])
+        if training is None:
+            print(f"Antrenman seti yok: {where}")
+            return 0
+    counts = count_types(training)
+    print(f"Antrenman seti geçerli: {where}")
+    print(f"{training['title']} · {len(training['items'])} öğe")
+    for kind, label in TYPE_LABELS.items():
+        print(f"- {label}: {counts[kind]}")
+    return 0
+
+
+def parse_day(value: str | None, flag: str) -> date | None:
+    if value is None:
+        return None
+    if not is_date(value):
+        raise RecordError(f"{flag} YYYY-MM-DD biçiminde olmalı")
+    return date.fromisoformat(value)
+
+
+def cmd_results(args) -> int:
+    on = parse_day(args.today, "--today") or date.today()
+    since = parse_day(args.since, "--since")
+    config = load_config(args.config)
+    practice = practice_state(config, on)
+    report = results_summary(practice["events"], practice["set"], on, since, practice["trainingError"] is None,
+                             practice["reportGames"])
+    report["trainingError"] = practice["trainingError"]
+    if args.json:
+        print(dump(report), end="")
+        return 0
+
+    def name(entry: dict) -> str:
+        return f"{entry['title']} ({entry['itemId']})" if entry.get("title") else entry["itemId"]
+
+    totals = report["totals"]
+    print(f"Sonuçlar · {report['today']}" + (f" · {report['since']} sonrası" if since else ""))
+    if practice["trainingError"]:
+        print(f"Antrenman seti geçersiz: {practice['trainingError']}")
+    elif report["training"]:
+        print(f"Set: {report['training']['title']} · {report['training']['items']} öğe")
+    else:
+        print("Set: yok")
+    print(f"Toplam: {totals['events']} olay, {totals['attempts']} deneme, {totals['solved']} çözüldü, "
+          f"{totals['failed']} çözülemedi, {totals['notes']} not, {totals['games']} maç")
+    print("\nModa göre:")
+    for mode, counts in report["byMode"].items():
+        print(f"- {TYPE_LABELS[mode]}: {counts['solved']} çözüldü, {counts['failed']} çözülemedi")
+    if report["byTheme"]:
+        print("\nTemaya göre:")
+        for theme, counts in report["byTheme"].items():
+            print(f"- {theme}: {counts['solved']} çözüldü, {counts['failed']} çözülemedi")
+    print(f"\nBugün tekrar edilecek: {len(report['due'])}")
+    if report["dueRemoved"]:
+        print(f"Setten çıkmış ama vadesi gelmiş (sayıya girmez, sete geri eklenebilir): {len(report['dueRemoved'])}")
+    for entry in report["due"] + report["dueRemoved"]:
+        last = "çözüldü" if entry["lastSolved"] else "çözülemedi"
+        removed = " · setten çıkmış" if entry in report["dueRemoved"] else ""
+        print(f"- {name(entry)} · vade {entry['dueDate']} · son {entry['lastDate']} {last}{removed}")
+    if report["mostFailed"]:
+        print("\nEn çok çözülemeyenler:")
+        for entry in report["mostFailed"]:
+            print(f"- {name(entry)} · {entry['failed']} kez çözülemedi, {entry['solved']} kez çözüldü")
+    print(f"\nNotlar ({len(report['notes'])}, yeniden eskiye):")
+    for note in report["notes"]:
+        print(f"- {note['date']} · {name(note)} · {REASONS[note['reason']]}: {note['text']}")
+    if report["games"]:
+        print("\nAnaliz maçları:")
+        for game in report["games"]:
+            rating = f", rakip {game['rating']}" if game["rating"] else ""
+            print(f"- {game['date']} · {name(game)} · {game['color']}{rating} · {OUTCOMES[game['outcome']]}, "
+                  f"{game['moves']} hamle · kurulan hata {game['planted']}: {game['punished']} cezalandırıldı, "
+                  f"{game['missed']} kaçırıldı · kendi hatan {len(game['userMistakes'])}")
+            for mistake in game["userMistakes"][:10]:
+                loss = f", kayıp {mistake['loss']}" if mistake.get("loss") is not None else ""
+                print(f"  - {mistake['ply']}. yarım hamle: {mistake['played']}, en iyi {mistake.get('best') or '?'}{loss}")
+    return 0
+
+
+def cmd_chat(args) -> int:
+    # Chat fields are not checked on load: this command is the documented way to repair them.
+    config = load_config(args.config, chat=False)
+    chosen = sum(bool(option) for option in (args.preset, args.off, args.command))
+    if chosen > 1 or (chosen == 0 and args.timeout is None):
+        raise RecordError("Tam olarak birini seç: --preset claude|codex, --off ya da --command KOMUT ...")
+    for field, problem in chat_problems(config).items():
+        print(f"Geçersiz ayar kaldırıldı: {problem}", file=sys.stderr)
+        config.pop(field)
+    if args.timeout is not None:
+        if not 5 <= args.timeout <= 300:
+            raise RecordError("--timeout 5–300 saniye olmalı")
+        config["chatTimeout"] = args.timeout
+    if args.off:
+        config.pop("chatCommand", None)
+    elif args.preset or args.command:
+        command = list(CHAT_PRESETS[args.preset]) if args.preset else args.command
+        if not all(text(part, 1000) for part in command):
+            raise RecordError("--command boş olmayan bir komut ve argümanlar almalı")
+        config["chatCommand"] = command
+    write_atomic(args.config, dump(config))
+    if config.get("chatCommand"):
+        print("Sohbet komutu: " + " ".join(config["chatCommand"]))
+        print("Not: hazır ayarlar varsayılandır. Bu bilgisayarda bir kez dene: yerel sunucuyu başlat ve tahtanın "
+              "yanından kısa bir soru sor. Komut bulunamazsa ya da giriş isterse --command ile tam yolu ver.")
+    else:
+        print("Sohbet kapalı.")
+    if config.get("chatTimeout"):
+        print(f"Zaman aşımı: {config['chatTimeout']} sn")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Yerel satranç koçluğu kaydını yönetir.")
     parser.add_argument("--config", type=Path, default=CONFIG, help="Varsayılan .chess-coach/config.json")
@@ -507,6 +604,21 @@ def main() -> int:
     check = commands.add_parser("check", help="Kaydı yalnızca doğrula")
     check.add_argument("--file", type=Path, help="Kurulum yerine doğrudan bir kayıt dosyası")
     check.set_defaults(run=cmd_check)
+    training = commands.add_parser("training", help="Antrenman setini (antrenman.json) doğrula ve say")
+    training.add_argument("action", nargs="?", choices=["check"], default="check")
+    training.add_argument("--file", type=Path, help="Kurulum yerine doğrudan bir antrenman seti dosyası")
+    training.set_defaults(run=cmd_training)
+    results = commands.add_parser("results", help="Sonuç günlüğünü (sonuclar.jsonl) özetle")
+    results.add_argument("--json", action="store_true")
+    results.add_argument("--since", metavar="YYYY-MM-DD", help="Bu tarihten itibaren olaylar")
+    results.add_argument("--today", metavar="YYYY-MM-DD", help=argparse.SUPPRESS)
+    results.set_defaults(run=cmd_results)
+    chat = commands.add_parser("chat", help="Tahtanın yanındaki sohbet komutunu ayarla")
+    chat.add_argument("--preset", choices=sorted(CHAT_PRESETS))
+    chat.add_argument("--off", action="store_true", help="Sohbeti kapat")
+    chat.add_argument("--timeout", type=int, metavar="SN", help="Cevap için en çok bekleme, 5–300 sn")
+    chat.add_argument("--command", nargs=argparse.REMAINDER, help="Komut ve argümanları, en sonda yaz")
+    chat.set_defaults(run=cmd_chat)
     # A piped Windows console defaults to a legacy code page that cannot print these messages.
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")

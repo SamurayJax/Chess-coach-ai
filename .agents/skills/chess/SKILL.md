@@ -23,6 +23,28 @@ Kaydı her düzenlemenden sonra şunu çalıştır. Komut kaydı doğrular, okun
 python scripts/coach-record.py apply
 ```
 
+## Antrenman ekranı
+
+Kullanıcı tahtada çalışır, sen dosyaları hazırlarsın. Biçimlerin tamamı [docs/antrenman-formati.md](../../../docs/antrenman-formati.md) içinde.
+
+- **Arayüzü sen aç.** Çalışmıyorsa yerel sunucuyu arka planda başlat ve adresi ver. Kullanıcı yalnızca tarayıcıda **Antrenman** sekmesine girer.
+
+  ```sh
+  python scripts/coach-server.py --open
+  ```
+
+- **Sonuçları oku.** Kullanıcının bulmaca denemeleri, kendi yazdığı notlar ve analiz maçları kayıt klasöründeki `sonuclar.jsonl` dosyasına düşer. Özetini şu komut verir. Notları kullanıcının kendi cümleleriyle aktar, hangi temada tekrar tekrar takıldığını söyle. Çıktıdaki "Setten çıkmış ama vadesi gelmiş" öğeler hâlâ çalışılmalıysa onları yeni sete aynı `id` ile geri koy.
+
+  ```sh
+  python scripts/coach-record.py results
+  ```
+
+- **Seti sen yaz.** Kayıt klasöründeki `antrenman.json` dosyasını yaz ya da güncelle, sonra `python scripts/coach-record.py training` ile doğrula. Kullanıcı sayfayı yenileyince yeni seti görür.
+  - **Bulmaca.** Rapordaki kendi hatalarından ve sonuçlarda çözemediği konumlardan seç. Site rapordaki bütün maçlardan otomatik bulmaca da üretir, aynı konumu sete ikinci kez yazma. `fen` tam FEN olmalı, `solution` yazarsan hamleyi motorla doğrula. `explanation` neyin kaçırıldığını anlatsın. Aynı konumu yeniden verirken `id` değerini değiştirme.
+  - **Açılış dersi.** Raporda bir açılışta hatalar tekrar ediyorsa o açılış için `lesson` yaz, örneğin İtalyan Açılışı'nda Kızarmış Ciğer saldırısını karşılamak. `line` içindeki her hamle yasal olmalı. Hamle sırasını ezberden yazma, yerel motorla ya da kendi maçlarındaki konumlarla doğrula. Her kullanıcı hamlesine neden oynandığını söyleyen kısa bir `comment` ekle. Kullanıcıya dersi neden hazırladığını söyle.
+  - **Analiz maçı.** `sparring` rakibi bilerek hata yapan motordur. `level.rating` için kayıttaki güncel tempo puanını kullan. Kullanıcının beyanı farklıysa ikisinin arasından başla ve `source` alanına `karma` yaz. Sonuçlarda cezalandırılmayan hatalar çoksa `mistakes.every` değerini küçült, maçları rahat kazanıyorsa seviyeyi yükselt. Belirli bir açılışı çalıştırmak için `opening` hamlelerini ver.
+- **Tahta yanı sohbet.** Kullanıcı isterse `python scripts/coach-record.py chat --preset claude` ya da `--preset codex` ile aç. Sohbet yalnızca kısa cevap verir, plan ve set bu oturumda güncellenir.
+
 ## Aşama `kurulum-yok`
 
 Kurulum bu çalışma klasöründe yapılmamış. Kullanıcıya bunu söyle ve [docs/asistan-promptu.md](../../../docs/asistan-promptu.md) adımlarıyla kurmayı öner. Kabul ederse o dosyadaki kurulum akışını uygula ve sonunda yeni oturumda **Chess** yazmasını söyle.
@@ -53,16 +75,19 @@ Arayüz raporu yoksa ya da eskiyse önce [docs/otomasyon.md](../../../docs/otoma
 - `periods` ile kısa, orta ve gerekiyorsa uzun vadeyi tarihle yaz. Kısa vade için iki ay bir örnek, uzunluğu kullanıcının zamanına göre belirle. Her dönemin sonraki döneme geçiş ölçütü (`criterion`) ölçülebilir olsun, örneğin hedef tempoda hata oranı, belirli temalarda doğru çözüm oranı ya da planı sürdürme.
 - `estimate` hedef puana ulaşma süresini **koşullu bir aralık** olarak verir. Güncel puanı, hedef farkını ve doğrulanan süreyi kullan, ilk ölçümden sonra yeniden değerlendireceğini yaz. Kesin tarih verme.
 - `nextStep` alanına kullanıcının bir sonraki somut adımını yaz.
-- `apply` çalıştır. Planı ve gerekçesini kullanıcıya göster, arayüzün **Çalışma planı** sekmesinde göreceğini söyle.
+- İlk antrenman setini yaz (**Antrenman ekranı** bölümü). Planın odağına uyan birkaç bulmaca, gerekiyorsa bir açılış dersi ve bir analiz maçı yeterli.
+- `apply` çalıştır. Planı ve gerekçesini kullanıcıya göster, arayüzün **Çalışma planı** ve **Antrenman** sekmelerinde göreceğini söyle.
 
 ## Aşama `devam` · sonraki her Chess
 
 1. `status` çıktısındaki son seansı, güncel planı ve **sonraki adımı** kullanıcıya kısaca hatırlat.
 2. Son seanstan beri ne yaptığını sor. Günlük işaretler tarayıcıda durduğu için sen göremezsin. Kullanıcı arayüzdeki **Koçluk özetini kopyala** düğmesinin metnini yapıştırabilir, tamamlanan günler o metinde yazar.
-3. Yeni maç oynadıysa raporu yenile ve `rating` ile puanı kaydet. Önceki raporla karşılaştırıp tekrar eden hataları söyle.
-4. `sessions` listesine tarihli bir seans ekle: kısa özet, tamamlananlar, işlenen temalar, maçlarda tekrar eden hatalar.
-5. Planı yalnızca gerekçe varsa değiştir: süre, hedef ya da kaynak değiştiyse, dönem ölçütü karşılandıysa ya da veriler başka bir odağı gösteriyorsa. Değiştirirken yeni sürüm ekle ve gerekçeyi yaz.
-6. `nextStep` alanını güncelle, `apply` çalıştır ve kullanıcıya bir sonraki adımı söyle.
+3. `results` çıktısını oku. Çözemediği konumları, yazdığı notları ve analiz maçlarında kaçırdığı cezaları kısaca yansıt.
+4. Yeni maç oynadıysa raporu yenile ve `rating` ile puanı kaydet. Önceki raporla karşılaştırıp tekrar eden hataları söyle.
+5. `sessions` listesine tarihli bir seans ekle: kısa özet, tamamlananlar, işlenen temalar, maçlarda tekrar eden hatalar.
+6. Antrenman setini sonuçlara göre yenile. Çözülenleri çıkar, takıldığı temadan yeni konum ekle, tekrar eden açılış hatası varsa ders ekle.
+7. Planı yalnızca gerekçe varsa değiştir: süre, hedef ya da kaynak değiştiyse, dönem ölçütü karşılandıysa ya da veriler başka bir odağı gösteriyorsa. Değiştirirken yeni sürüm ekle ve gerekçeyi yaz.
+8. `nextStep` alanını güncelle, `apply` çalıştır ve kullanıcıya bir sonraki adımı söyle.
 
 ## Sınırlar
 

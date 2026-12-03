@@ -22,7 +22,6 @@ let data;
 let dailyPlan = basePlan;
 let features = [];
 let featureIndex = 0;
-let practiceIndex = 0;
 let featureStep = 0;
 let featureFlip = false;
 let archiveId;
@@ -89,7 +88,6 @@ function setSnapshot(snapshot) {
   featureIndex = 0;
   featureStep = features.length ? features[0].ply - 1 : 0;
   featureFlip = features[0]?.game.color === "black";
-  practiceIndex = 0;
   archiveId = data.games[0].id;
   archiveStep = 0;
   archiveFlip = data.games[0].color === "black";
@@ -427,9 +425,8 @@ function renderPlan() {
   renderPlanProgress();
   $("puzzle-summary").textContent = Number.isFinite(data.puzzleBest)
     ? "Chess.com API bulmaca istatistiğinde kayıtlı en yüksek puan " + data.puzzleBest
-      + ". Tahta alıştırmaları kendi maçlarından seçildi."
-    : "Tahta alıştırmaları rapordaki maçlardan seçildi. Tamamladığın günler bu tarayıcıda saklanır.";
-  renderPractice();
+      + ". Tamamladığın günler bu tarayıcıda saklanır."
+    : "Tamamladığın günler bu tarayıcıda saklanır.";
 }
 
 function coachLine(label, value) {
@@ -475,33 +472,17 @@ function renderCoach() {
   $("coach-plan-body").replaceChildren(...rows);
 }
 
-function renderPractice(revealed = false) {
-  const feature = features[practiceIndex];
-  $("practice-reveal").disabled = !feature;
-  $("practice-next").disabled = features.length < 2;
-  $("practice-board").parentElement.hidden = !feature;
-  $("practice-solution").hidden = !feature || !revealed;
-  $("practice-reveal").setAttribute("aria-expanded", String(!!feature && revealed));
-  $("practice-reveal").textContent = revealed ? "Çözümü gizle" : "Çözümü göster";
-  if (!feature) {
-    $("practice-timing").textContent = "Bu raporda alıştırmaya dönüştürülmüş pozisyon yok.";
-    return;
-  }
-  $("practice-timing").textContent = Math.ceil(feature.ply / 2) + ". hamle · " + sideLabel(feature.game.color)
-    + " oynar · " + (practiceIndex + 1) + " / " + features.length;
-  drawBoard($("practice-board"), feature.game, feature.ply - 1, feature.game.color === "black", revealed ? { best: feature.bestUci } : {});
-  $("practice-solution").textContent = formatPly(feature.ply, feature.best) + " · " + feature.note;
-}
-
 function activeTab() {
   const hash = location.hash.slice(1);
-  if (hash === "hatalar") return "plan";
-  return ["genel", "maclar", "plan"].includes(hash) ? hash : "genel";
+  if (hash === "hatalar") return "antrenman";
+  return ["genel", "maclar", "antrenman", "plan"].includes(hash) ? hash : "genel";
 }
 
 function showTab(scroll = false) {
   if (!data) return;
   const tab = activeTab();
+  // The old puzzle anchor now lives in the Antrenman tab.
+  if (location.hash === "#hatalar") history.replaceState(null, "", "#antrenman");
   all("[data-view]").forEach((section) => { section.hidden = section.id !== tab; });
   all("[data-tab]").forEach((link) => {
     if (link.dataset.tab === tab) link.setAttribute("aria-current", "page");
@@ -517,8 +498,7 @@ function showTab(scroll = false) {
   } else if (tab === "plan") renderPlan();
   else drawRating();
   window.dispatchEvent(new CustomEvent("coach:view", { detail: tab }));
-  if (location.hash === "#hatalar") $("mistake-practice").scrollIntoView?.({ block: "start" });
-  else if (scroll) window.scrollTo(0, 0);
+  if (scroll) window.scrollTo(0, 0);
 }
 
 function prepare(snapshot) {
@@ -541,8 +521,6 @@ $("archive-prev").addEventListener("click", () => { archiveStep--; renderArchive
 $("archive-next").addEventListener("click", () => { archiveStep++; renderArchivePosition(); });
 $("archive-flip").addEventListener("click", () => { archiveFlip = !archiveFlip; renderArchivePosition(); });
 $("result-filter").addEventListener("change", renderArchive);
-$("practice-next").addEventListener("click", () => { practiceIndex = (practiceIndex + 1) % features.length; renderPractice(); });
-$("practice-reveal").addEventListener("click", () => renderPractice($("practice-solution").hidden));
 window.addEventListener("hashchange", () => showTab(true));
 window.addEventListener("resize", () => { if (data && activeTab() === "genel") drawRating(); });
 let selectedFile = false;
@@ -628,6 +606,13 @@ window.chessCoach = {
     const game = data && archiveGame();
     return game && !$("archive-position").closest(".archive-board").hidden ? { game, index: archiveStep } : null;
   },
+  setArchiveStep: (step) => {
+    const game = data && archiveGame();
+    if (!game || !Number.isInteger(step) || step < 0 || step >= game.frames.length) return;
+    archiveStep = step;
+    renderArchivePosition();
+  },
+
 };
 
 async function start() {

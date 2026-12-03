@@ -26,7 +26,8 @@ veya veri eksikse hangi kısmı doğrulayamadığını söyle.
 Kullanıcı adım, maç verilerim, raporum ve kaydım benim çalışma ortamımda
 kalsın. Git'e hiçbirini ekleme.
 
-Kurulum bitince arayüzü yerelde başlat, adresi ver ve bana şunu söyle:
+Kurulum bitince arayüzü scripts/coach-server.py ile yerelde başlat,
+adresi ver ve bana şunu söyle:
 çalıştırmak için yeni bir oturum aç ve Chess yaz. Profil sorularını bu
 oturumda sorma.
 ```
