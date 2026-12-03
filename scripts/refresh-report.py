@@ -29,6 +29,7 @@ from chess_coach import analysis, chesscom, coach, db, gameview, moves, reports
 GAME_LIMIT = 30
 GAME_LINK = re.compile(r"https://(?:www\.)?chess\.com/game/live/(\d+)$")
 PLAYER = re.compile(r"[a-zA-Z0-9_-]{2,40}")
+PHASES = {"opening": "açılış", "middlegame": "oyun ortası", "endgame": "oyun sonu"}
 FOCUS = {
     "thrown_win": "Taş üstünlüğünü korumaya çalış. Hamleden önce rakibin en tehlikeli cevabını bul.",
     "blunder": "Hamleden önce rakibin şah çekişlerini, taş alışlarını ve doğrudan tehditlerini kontrol et.",
@@ -200,7 +201,8 @@ def assemble(conn: sqlite3.Connection, username: str, stats: dict, zone: ZoneInf
     games, featured = get_games(conn, username, zone)
     weakness = reports.weakness_report(conn, username, "rapid", GAME_LIMIT)
     clock = reports.time_pressure_report(conn, username, "rapid", GAME_LIMIT).get("blunders", {})
-    summary = coach.game_summaries(moves.my_moves(conn, username, "rapid", GAME_LIMIT))
+    player_moves = moves.my_moves(conn, username, "rapid", GAME_LIMIT)
+    summary = coach.game_summaries(player_moves)
     per_id = {entry["url"]: entry for entry in summary}
     ordered = [per_id[game["link"]] for game in games]
     ranking = integer(stats.get("chess_rapid", {}).get("last", {}).get("rating"))
@@ -223,12 +225,43 @@ def assemble(conn: sqlite3.Connection, username: str, stats: dict, zone: ZoneInf
         },
         "blundersWithTime": integer(clock.get("with_plenty_of_time")),
     }
+    if details["recent"] is not None:
+        recent_urls = {game["link"] for game in games[:15]}
+        details["byPhase"] = phase_comparison(player_moves, recent_urls)
     return snapshot, details
 
 
+def phase_comparison(player_moves: list[dict], recent_urls: set[str]) -> dict:
+    phase_totals = {phase: {key: {"moves": 0, "blunders": 0}
+                           for key in ("recent", "previous")} for phase in PHASES}
+    for move in player_moves:
+        key = "recent" if move["url"] in recent_urls else "previous"
+        phase = phase_totals[move["phase"]][key]
+        phase["moves"] += 1
+        phase["blunders"] += move["kind"] == "blunder"
+    return phase_totals
+
+
+def rate_per_100(window: dict) -> float:
+    return 100 * window["blunders"] / window["moves"] if window["moves"] else 0
+
+
 def rate(window: dict) -> str:
-    percentage = 100 * window["blunders"] / window["moves"] if window["moves"] else 0
-    return f"{percentage:.1f}".replace(".", ",")
+    return f"{rate_per_100(window):.1f}".replace(".", ",")
+
+
+def largest_phase_increase(details: dict) -> str:
+    largest = 0.0
+    text = ""
+    for phase, periods in details.get("byPhase", {}).items():
+        recent, previous = periods["recent"], periods["previous"]
+        if min(recent["moves"], previous["moves"]) < 30:
+            continue
+        delta = rate_per_100(recent) - rate_per_100(previous)
+        if delta > largest and rate(recent) != rate(previous):
+            largest = delta
+            text = f" En belirgin artış {PHASES[phase]} bölümünde, 100 hamle başına {rate(previous)} → {rate(recent)}."
+    return text
 
 
 def baseline(details: dict) -> str:
@@ -241,7 +274,7 @@ def baseline(details: dict) -> str:
     counts = details["nonWinCauses"]
     focus = max(counts, key=counts.get) if counts else None
     advice = FOCUS.get(focus, "Kazandığın iki maçtan birer kritik karar seçip neden işe yaradığını yaz.")
-    return f"{prefix} {advice}"
+    return f"{prefix}{largest_phase_increase(details)} {advice}"
 
 
 def external_coaching(command: list[str], timeout: float, details: dict) -> str | None:
@@ -269,6 +302,10 @@ def write_report(
         old = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, UnicodeError, json.JSONDecodeError):
         old = None
+    if isinstance(old, dict) and str(old.get("username", "")).lower() == snapshot["username"].lower():
+        for field, kind in (("plan", list), ("focus", dict)):
+            if field not in snapshot and isinstance(old.get(field), kind):
+                snapshot[field] = old[field]
     expected = "configured-command" if command else "local-baseline"
     if not force_coach and isinstance(old, dict):
         previous = old.get("coachUpdate")
