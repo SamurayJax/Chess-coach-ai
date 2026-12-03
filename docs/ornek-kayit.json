@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "username": "ornek_oyuncu",
+  "createdAt": "2026-01-05",
+  "profile": {
+    "history": "İki yıldır çevrim içi oynuyor. Daha önce okul kulübünde haftada bir oynadı.",
+    "tempo": "rapid",
+    "targetRating": 1500,
+    "targetNote": "Hedef yalnızca 10+0 rapid için.",
+    "study": "Düzensiz bulmaca çözdü, birkaç açılış videosu izledi.",
+    "resources": ["Fiziksel tahta ve taş takımı", "Bir taktik alıştırma kitabı", "Not defteri"],
+    "purpose": "Arkadaşlarıyla daha iyi oynamak ve bir kulüp turnuvasına hazırlanmak.",
+    "weeklyMinutes": 210,
+    "schedule": "Hafta içi 30 dk, cumartesi 60 dk, pazar boş.",
+    "confirmedAt": "2026-01-06"
+  },
+  "ratings": [
+    { "date": "2026-01-06", "tempo": "rapid", "rating": 1180, "source": "chess.com-api" },
+    { "date": "2026-01-13", "tempo": "rapid", "rating": 1196, "source": "chess.com-api" }
+  ],
+  "plans": [
+    {
+      "version": 1,
+      "date": "2026-01-06",
+      "reason": "İlk plan. Son 30 maçta üstün konumların yarısı kazanılamadı.",
+      "focus": {
+        "title": "Üstünlüğü koru",
+        "summary": "Hamleden önce rakibin şah çekişlerini, alışlarını ve tehditlerini kontrol et."
+      },
+      "note": "Gündüz kitaptan ve gerçek tahtada çalış, akşam bir maç oynayıp kısa incele.",
+      "week": [
+        { "title": "Savunmasız taşlar", "details": "Kitaptan boşta taş temalı altı alıştırmayı tahtada kur ve çöz.", "minutes": 30, "resource": "Taktik kitabı, 2. bölüm" },
+        { "title": "Rakibin en güçlü cevabı", "details": "Kendi maçlarından iki hata bulmacası çöz, her hamleden önce rakibin cevabını yaz.", "minutes": 30 },
+        { "title": "Açılan hatlar", "details": "Bir kritik pozisyonu tahtada kur. Hamle yapmadan önce açılan hatları sesli say.", "minutes": 30, "resource": "Fiziksel tahta" },
+        { "title": "Üstünken sadeleştir", "details": "Önde olduğun bir pozisyonda iki güvenli aday hamle bul ve motorla karşılaştır.", "minutes": 30 },
+        { "title": "Maç ve inceleme", "details": "Bir 10+0 maç oyna, ardından iki kritik kararı incele.", "minutes": 30 },
+        { "title": "Uzun çalışma", "details": "30 dk kitap alıştırması, 30 dk haftanın hatalarını motor kapalıyken yeniden çöz.", "minutes": 60, "resource": "Taktik kitabı, 3. bölüm" },
+        { "title": "Dinlenme", "details": "Çalışma yok.", "minutes": 0 }
+      ],
+      "periods": [
+        { "name": "Kısa vade", "from": "2026-01-06", "to": "2026-03-01", "goal": "Temel taktik temaları ve kişisel hata temalarını çalış.", "criterion": "Son 15 maçta 100 hamle başına büyük hata oranı önceki 15 maçın altında." },
+        { "name": "Orta vade", "from": "2026-03-02", "to": "2026-06-30", "goal": "Usta maçlarında hamle tahmini ve plan seçimi çalış.", "criterion": "Üstün konumların en az üçte ikisi kazanılıyor ve haftalık plan dört hafta üst üste tamamlanıyor." }
+      ],
+      "estimate": "Haftada 210 dk sürerse 1500 için kaba aralık 6–12 ay. İlk dönem ölçümünden sonra yeniden değerlendirilecek."
+    }
+  ],
+  "sessions": [
+    {
+      "date": "2026-01-13",
+      "summary": "İlk hafta tamamlandı, altı günün beşi yapıldı.",
+      "done": ["1–5. günler", "Bir 10+0 maç ve inceleme"],
+      "themes": ["Savunmasız taşlar", "Açılan hatlar"],
+      "mistakes": ["Üstünken rakibin şah çekişini atlamak"]
+    }
+  ],
+  "nextStep": "6. günün uzun çalışmasını tamamla, ardından raporu yenileyip hata oranını karşılaştır."
+}

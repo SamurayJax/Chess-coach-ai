@@ -11,6 +11,7 @@ Chess.com maçlarını bir yapay zekâ asistanıyla analiz edip kendi tarayıcı
 | Arayüzü denemek | [Yerelde çalıştır](#yerelde-çalıştır) ve açılışta gelen kurmaca demo maçlarını incele. |
 | Kendi maçlarımı incelemek | [Hazır promptu](#asistana-verilecek-prompt) kullan ve çıkan JSON dosyasını **Rapor yükle** ile aç. |
 | Bir arşiv konumunu yeniden değerlendirmek | Maç arşivinde herhangi bir hamleyi seçip **Konumu analiz et** düğmesine bas. [Mimari](docs/mimari.md) |
+| Asistanla düzenli çalışmak | [Kurulumu](docs/asistan-promptu.md) bir kez yap, sonra yeni oturumda **Chess** yaz. [Chess ile koçluk](#chess-ile-koçluk) |
 | Raporu düzenli yenilemek | [Yerel yenileyiciyi](docs/otomasyon.md) elle veya sekiz saatte bir çalıştır. |
 | Kendi sürümümü geliştirmek | GitHub’da **Fork** seçeneğini kullan, fork’u klonla ve [katkı rehberine](CONTRIBUTING.md) bak. |
 
@@ -53,9 +54,15 @@ raporu ve yerel dosyaları benim çalışma ortamımda tut. Kaynak repoda
 yalnızca uygulama kodunu ve kurgusal örnek veriyi kullan.
 ```
 
+## Chess ile koçluk
+
+[Kurulumu](docs/asistan-promptu.md) bir kez yap. Sonra asistanını bu klasörde yeni bir oturumda aç ve **Chess** yaz. İlk seferde geçmişini, hedef tempo ve puanını, kaynaklarını ve gerçekten ayırabildiğin süreyi sorar, güncel puanını Chess.com'dan alır ve planı yazar. Sonraki her `Chess` kaldığın yerden devam eder.
+
+Profil, tarihli puanlar, plan sürümleri ve seanslar seçtiğin yerel klasördeki [koçluk kaydında](docs/kayit-formati.md) durur. Asistan planı ve koç notunu bu kayıttan günceller, **Çalışma planı** sekmesi yeni planı gösterir. Kurmaca bir kayıt için [örneğe](docs/ornek-kayit.json) bak.
+
 ## Veriler
 
-Arayüz, seçtiğin rapor dosyasını tarayıcıda işler. Çalışma planında işaretlediğin günler aynı tarayıcıda saklanır. Arşivde seçili konumun analizi tarayıcıda çalışır. Yeni maç grubunu analiz etmek için asistanını veya yerel rapor yenileyiciyi kullan. Açık kaynak katkılarında arayüzü sınamak için kurgusal veri kullan.
+Arayüz, seçtiğin rapor dosyasını tarayıcıda işler. Çalışma planında işaretlediğin günler aynı tarayıcıda saklanır. Arşivde seçili konumun analizi tarayıcıda çalışır. Yeni maç grubunu analiz etmek için asistanını veya yerel rapor yenileyiciyi kullan. Koçluk kaydın ve `.chess-coach/` klasörü Git dışında kalır. Açık kaynak katkılarında arayüzü sınamak için kurgusal veri kullan.
 
 Raporun alanları için [JSON şemasına](docs/rapor-formati.md) bak.
 

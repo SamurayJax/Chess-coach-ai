@@ -38,7 +38,9 @@ Her maç `id`, `opponent`, `opening` ve `date` metinlerini içerir. Tarih `YYYY-
 
 `focus` isteğe bağlıdır. `title` çalışma odağının başlığı, `summary` bunun rapordan gelen gerekçesidir.
 `plan`, gün sırasıyla tam yedi nesne içeren isteğe bağlı bir dizidir. Her öğe `title` ve `details` metinlerini içerir.
-`details` günde toplam 20 dakikayı paylaşan uygulama adımlarını içerir. Bu alanlar verilmediğinde arayüz yerleşik planı kullanır.
+`details` o günün uygulama adımlarını içerir. İsteğe bağlı `minutes` günün dakikasını, `resource` kullanılacak kaynağı belirtir. Bu alanlar verilmediğinde arayüz günde 20 dakikalık yerleşik planı kullanır.
+
+`coach` isteğe bağlıdır ve [koçluk kaydından](kayit-formati.md) `coach-record.py apply` ile üretilir. Elle yazma. `planVersion`, `planDate`, `reason`, `tempo`, `targetRating`, `weeklyMinutes`, `periods` ve `updatedAt` alanlarını, varsa `note`, `estimate`, `nextStep` ve `currentRating` alanlarını içerir. Bu alan varsa **Çalışma planı** ekranında koç notu görünür ve günlük işaretler plan sürümüne göre saklanır. Rapor yenileyici `plan`, `focus` ve `coach` alanlarını korur.
 
 
 ## Motor ve otomatik yenileme

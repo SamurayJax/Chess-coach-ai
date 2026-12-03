@@ -223,3 +223,14 @@ select{padding:6px 7px;border:1px solid #3c4b45;border-radius:7px;background:#20
 @media(max-width:550px){.section-actions{flex-direction:column;align-items:flex-end;gap:3px}.section-actions .text-link{font-size:.77rem}}
 
 #hero-time{display:inline-flex;align-items:center;gap:8px}
+.day small.day-meta{color:var(--accent);font-size:.78rem;font-weight:600}
+.coach-plan{padding:17px 19px;margin-bottom:17px}
+.coach-plan h2{font-size:1.15rem;margin-top:4px}
+.coach-plan p{margin-top:7px;color:var(--muted);font-size:.92rem}
+.coach-plan p.coach-note{color:var(--text);font-size:1rem}
+.coach-line b{color:var(--text)}
+.coach-periods{list-style:none;margin:13px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.coach-periods li{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:11px 13px;display:grid;gap:3px;font-size:.86rem;color:var(--muted)}
+.coach-periods b{color:var(--text);font-size:.92rem}
+.coach-periods small{color:var(--accent);font-size:.76rem;font-weight:600}
+.coach-criterion{font-size:.8rem}

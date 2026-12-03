@@ -78,7 +78,7 @@ function setSnapshot(snapshot) {
   data = { ...snapshot, games: [...snapshot.games].sort((a, b) => b.date.localeCompare(a.date)) };
   dailyPlan = Array.isArray(data.plan) && data.plan.length === 7
     && data.plan.every((day) => typeof day?.title === "string" && typeof day?.details === "string")
-    ? data.plan.map((day) => [day.title, day.details]) : basePlan;
+    ? data.plan.map((day) => [day.title, day.details, day.minutes >= 0 ? day.minutes : undefined, day.resource]) : basePlan;
   features = (Array.isArray(data.featured) ? data.featured : []).flatMap((feature) => {
     const game = data.games.find((item) => item.id === feature?.gameId);
     if (!game || !Number.isInteger(feature.ply) || feature.ply <= 0 || feature.ply >= game.frames.length
@@ -102,7 +102,9 @@ function setSnapshot(snapshot) {
 }
 
 function storageKey() {
-  return "chess-coach-plan:" + data.username.toLowerCase();
+  // A revised plan starts with a clean checklist. Reports without a coach record keep the old key.
+  const version = Number.isInteger(data.coach?.planVersion) ? ":v" + data.coach.planVersion : "";
+  return "chess-coach-plan:" + data.username.toLowerCase() + version;
 }
 
 function formatPly(ply, san) {
@@ -403,7 +405,8 @@ function renderPlanProgress() {
 }
 
 function renderPlan() {
-  const days = dailyPlan.map(([title, hint], index) => {
+  renderCoach();
+  const days = dailyPlan.map(([title, hint, minutes, resource], index) => {
     const row = element("label", "day");
     const check = element("input");
     check.type = "checkbox";
@@ -415,6 +418,8 @@ function renderPlan() {
     });
     const note = element("span");
     note.append(element("strong", "", (index + 1) + ". gün · " + title), element("small", "", hint));
+    const extra = [Number.isInteger(minutes) ? minutes + " dk" : "", typeof resource === "string" ? resource : ""].filter(Boolean);
+    if (extra.length) note.append(element("small", "day-meta", extra.join(" · ")));
     row.append(check, note);
     return row;
   });
@@ -425,6 +430,49 @@ function renderPlan() {
       + ". Tahta alıştırmaları kendi maçlarından seçildi."
     : "Tahta alıştırmaları rapordaki maçlardan seçildi. Tamamladığın günler bu tarayıcıda saklanır.";
   renderPractice();
+}
+
+function coachLine(label, value) {
+  const row = element("p", "coach-line");
+  row.append(element("b", "", label), document.createTextNode(" " + value));
+  return row;
+}
+
+function renderCoach() {
+  const coach = data.coach && typeof data.coach === "object" && !Array.isArray(data.coach) ? data.coach : null;
+  const hasPlan = dailyPlan !== basePlan;
+  const total = dailyPlan.reduce((sum, day) => sum + (Number.isInteger(day[2]) ? day[2] : 0), 0);
+  $("plan-lead").textContent = total ? "Bu hafta toplam " + total + " dakika."
+    : hasPlan ? "Rapordaki kişisel haftalık plan." : "Bir hafta boyunca, günde 20 dakika.";
+  $("coach-plan").hidden = !coach;
+  if (!coach) return;
+  const tempos = { rapid: "Rapid", blitz: "Blitz", bullet: "Bullet", daily: "Günlük" };
+  const goal = [Object.hasOwn(tempos, coach.tempo) ? tempos[coach.tempo] : "", Number.isInteger(coach.targetRating) ? "hedef " + coach.targetRating : "",
+    Number.isInteger(coach.currentRating?.rating) ? "şu an " + coach.currentRating.rating
+      + (validDate(coach.currentRating.date) ? " (" + dateLabel(coach.currentRating.date, true) + ")" : "") : "",
+    Number.isInteger(coach.weeklyMinutes) ? "haftada " + coach.weeklyMinutes + " dk" : ""].filter(Boolean).join(" · ");
+  $("coach-plan-meta").textContent = "Plan sürümü " + (Number.isInteger(coach.planVersion) ? coach.planVersion : "—")
+    + (validDate(coach.planDate) ? " · " + dateLabel(coach.planDate) : "");
+  const rows = [];
+  if (typeof coach.note === "string") rows.push(element("p", "coach-note", coach.note));
+  if (goal) rows.push(coachLine("Hedef", goal));
+  if (typeof coach.reason === "string") rows.push(coachLine("Bu planın gerekçesi", coach.reason));
+  if (typeof coach.estimate === "string") rows.push(coachLine("Tahmin", coach.estimate));
+  if (typeof coach.nextStep === "string") rows.push(coachLine("Sonraki adım", coach.nextStep));
+  const periods = (Array.isArray(coach.periods) ? coach.periods : []).filter((period) =>
+    typeof period?.name === "string" && typeof period.goal === "string" && typeof period.criterion === "string"
+    && validDate(period.from) && validDate(period.to));
+  if (periods.length) {
+    const list = element("ul", "coach-periods");
+    periods.forEach((period) => {
+      const item = element("li");
+      item.append(element("b", "", period.name), element("small", "", dateLabel(period.from, true) + " – " + dateLabel(period.to)),
+        element("span", "", period.goal), element("span", "coach-criterion", "Geçiş ölçütü · " + period.criterion));
+      list.append(item);
+    });
+    rows.push(list);
+  }
+  $("coach-plan-body").replaceChildren(...rows);
 }
 
 function renderPractice(revealed = false) {
@@ -504,6 +552,7 @@ let lastRefresh = 0;
 function sameReport(a, b) {
   return a?.username === b?.username
     && a?.coachUpdate?.updatedAt === b?.coachUpdate?.updatedAt
+    && a?.coach?.updatedAt === b?.coach?.updatedAt
     && a?.games?.length === b?.games?.length
     && a?.games?.[0]?.id === b?.games?.[0]?.id;
 }
@@ -542,6 +591,8 @@ $("copy-summary").addEventListener("click", async () => {
     ...[...$("stats").children].filter((card) => card.querySelector(".stat-value").textContent !== "—")
       .map((card) => card.querySelector(".stat-label").textContent + ": " + card.querySelector(".stat-value").textContent),
     typeof data.coachUpdate?.text === "string" ? "Son özet: " + data.coachUpdate.text : "",
+    (Number.isInteger(data.coach?.planVersion) ? "Plan sürümü " + data.coach.planVersion + ". " : "")
+      + "Tamamlanan plan günleri: " + ([...new Set(planDone)].sort((a, b) => a - b).map((i) => i + 1).join(", ") || "yok"),
     "Bu verilere dayanarak önümüzdeki hafta için kısa bir çalışma planı yaz.",
   ].filter(Boolean).join("\n");
   try {

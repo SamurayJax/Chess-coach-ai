@@ -11,4 +11,6 @@
 .env.*
 __pycache__/
 /.chess-coach/
+satranc-kaydi.json
+satranc-ozeti.md
 /.venv/
