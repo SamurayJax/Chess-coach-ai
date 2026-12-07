@@ -63,6 +63,9 @@ function checkItem(raw) {
   if (opening.some((uci) => !UCI_RE.test(uci))) return { ...item, color, broken: "Açılış hamleleri UCI biçiminde olmalı." };
   const checked = validateLine(startFen || undefined, opening.map((move) => ({ move })));
   if (checked.error) return { ...item, color, broken: "Açılış hamleleri geçersiz: " + checked.error };
+  // Opponent model: "human" (default) or "planted" (deliberate mistakes driven by `mistakes`).
+  const opponent = raw.opponent === undefined ? "human" : raw.opponent;
+  if (opponent !== "human" && opponent !== "planted") return { ...item, color, broken: "Rakip modeli (opponent) human ya da planted olmalı." };
   const rating = Number.isFinite(raw.rating) ? Math.min(2800, Math.max(400, Math.round(raw.rating))) : null;
   const m = raw.mistakes && typeof raw.mistakes === "object" ? raw.mistakes : null;
   const mistakes = m ? {
@@ -71,7 +74,7 @@ function checkItem(raw) {
     maxLoss: Number.isFinite(m.maxLoss) ? m.maxLoss : null,
   } : null;
   const maxMoves = Number.isInteger(raw.maxMoves) ? Math.min(200, Math.max(10, raw.maxMoves)) : 60;
-  return { ...item, color, startFen, opening: checked.plies, rating, mistakes, maxMoves, explanation: text(raw.explanation) };
+  return { ...item, color, startFen, opening: checked.plies, opponent, rating, mistakes, maxMoves, explanation: text(raw.explanation) };
 }
 
 /** Validates antrenman.json. Returns { set, items, problem } — never throws. */

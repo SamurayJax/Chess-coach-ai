@@ -24,6 +24,8 @@ ITEM_ID = re.compile(r"[a-zA-Z0-9_.:-]{1,80}")
 EVENT_REF = re.compile(r"[a-zA-Z0-9_.:-]{1,120}")
 UCI = re.compile(r"[a-h][1-8][a-h][1-8][qrbn]?")
 MODES = ("puzzle", "lesson", "sparring")
+# Sparring opponent models: human-like (default) or deliberate planted mistakes.
+OPPONENTS = ("human", "planted")
 COLORS = ("white", "black")
 LEVEL_SOURCES = ("chess.com-api", "kullanici", "karma")
 INTERVALS = (3, 7, 14, 30)
@@ -264,6 +266,8 @@ def check_item(item, index: int, problems: list[str]) -> str | None:
         return item_id
     if item.get("opening") is not None:
         check_uci_list(item["opening"], where, "opening", 0, 40, problems)
+    if not absent_or_null(item, "opponent", where, problems) and not one_of(item["opponent"], OPPONENTS):
+        problems.append(f"{where}: opponent human ya da planted olmalı")
     if item.get("rating") is not None and not integer(item["rating"], 400, 2800):
         problems.append(f"{where}: rating 400–2800 arası tam sayı olmalı")
     if item.get("maxMoves") is not None and not integer(item["maxMoves"], 10, 200):
@@ -394,6 +398,7 @@ def validate_event(event, where: str = "olay") -> dict:
         _need(isinstance(moves, list) and len(moves) <= 1000 and all(is_uci(m) for m in moves), where,
               "moves en çok 1000 UCI hamlelik bir liste olmalı")
         _need(_nullable(event, "startFen", lambda v: fen_problem(v) is None), where, "startFen tam FEN olmalı")
+        _need(_nullable(event, "opponent", lambda v: one_of(v, OPPONENTS)), where, "opponent human ya da planted olmalı")
         planted = event.get("planted") or []
         _need(isinstance(planted, list) and len(planted) <= 200 and all(
             isinstance(p, dict) and integer(p.get("ply"), 0, 2000) and is_uci(p.get("move"))
@@ -406,7 +411,7 @@ def validate_event(event, where: str = "olay") -> dict:
             for m in mistakes), where, "userMistakes {ply, played, best, loss} listesi olmalı (en çok 200)")
         event = {**event, "planted": [{k: p.get(k) for k in ("ply", "move", "loss", "punished")} for p in planted],
                  "userMistakes": [{k: m.get(k) for k in ("ply", "played", "best", "loss")} for m in mistakes]}
-        fields += ["color", "rating", "outcome", "moves", "startFen", "planted", "userMistakes"]
+        fields += ["color", "rating", "opponent", "outcome", "moves", "startFen", "planted", "userMistakes"]
     cleaned = {field: event[field] for field in fields if field in event}
     try:
         json.dumps(cleaned, ensure_ascii=False).encode("utf-8")
@@ -578,7 +583,8 @@ def results_summary(events: list[dict], training: dict | None, on: date, since: 
         "notes": [{"date": (event_day(e) or on).isoformat(), "itemId": e["itemId"], "title": title(e["itemId"]),
                    "reason": e["reason"], "text": e["text"]} for e in notes],
         "games": [{"date": (event_day(e) or on).isoformat(), "itemId": e["itemId"], "title": title(e["itemId"]),
-                   "color": e["color"], "rating": e.get("rating"), "outcome": e["outcome"], "moves": len(e["moves"]),
+                   "color": e["color"], "rating": e.get("rating"), "opponent": e.get("opponent"),
+                   "outcome": e["outcome"], "moves": len(e["moves"]),
                    "planted": len(e["planted"]), "punished": sum(p["punished"] for p in e["planted"]),
                    "missed": sum(not p["punished"] for p in e["planted"]), "userMistakes": e["userMistakes"]}
                   for e in games],

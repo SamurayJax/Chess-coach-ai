@@ -3,6 +3,7 @@ import { isAbort, lineValue } from "./engine.mjs";
 import { describeReply, expandLine, fenAfter, pawns, sanOf, turnOf, valueFor } from "./chess-util.mjs";
 import { puzzleExplanation } from "./explain.mjs";
 import { gameMoveFor } from "./queue.mjs";
+import { BRISK_MS, HOLD_MS, createPacer } from "./pace.mjs";
 
 export const PUZZLE_DEPTH = 15;
 const REFUTE_DEPTH = 13;
@@ -23,6 +24,7 @@ export function startPuzzle(ctx) {
   let engineLines = null;
   let hintSquare = null;
   const timers = new Set();
+  const pacer = createPacer(view);
   const later = (fn, ms) => {
     const id = setTimeout(() => { timers.delete(id); if (ctx.alive()) fn(); }, ms);
     timers.add(id);
@@ -69,6 +71,7 @@ export function startPuzzle(ctx) {
     }
     busy = true;
     tries++;
+    const since = Date.now();
     board.setMovable(null);
     setButtons();
     view.status("Hamlen değerlendiriliyor…");
@@ -115,7 +118,7 @@ export function startPuzzle(ctx) {
         loss, correct, try: tries,
       });
       if (correct) solved(uci, info.san, alsoGood, best, longerMate);
-      else wrong(uci, info, moveLine, loss, missedMate);
+      else wrong(uci, info, moveLine, loss, missedMate, since);
     } catch (error) {
       if (isAbort(error) || !ctx.alive()) return;
       tries--;
@@ -124,39 +127,68 @@ export function startPuzzle(ctx) {
     }
   }
 
+  // A wrong move slides back; without one (engine trouble) the position is restored at once.
   function takeBack(ms, wrongUci) {
-    later(() => {
-      board.setPosition(item.fen, { keepMarks: true });
-      if (wrongUci || hintSquare) board.setOverlay({ wrong: wrongUci || null, hint: hintSquare });
-      board.setMovable(pov);
-      busy = false;
-      setButtons();
+    later(async () => {
+      if (wrongUci && board.fen() === fenAfter(item.fen, wrongUci)) {
+        await board.animateTo(item.fen, { lastMove: wrongUci, reverse: true, keepMarks: true });
+        if (!ctx.alive()) return;
+      }
+      if (board.fen() !== item.fen) board.setPosition(item.fen, { keepMarks: true });
+      unlock(wrongUci);
     }, ms);
   }
 
-  function wrong(uci, info, moveLine, loss, missedMate) {
+  function unlock(wrongUci) {
+    if (wrongUci || hintSquare) board.setOverlay({ wrong: wrongUci || null, hint: hintSquare });
+    board.setMovable(pov);
+    busy = false;
+    setButtons();
+  }
+
+  // The opponent answers a wrong move like in a game: it waits ("opponentWait",
+  // counted from the user's move), slides its refutation in, and after a
+  // moment both moves slide back.
+  async function wrong(uci, info, moveLine, loss, missedMate, since) {
     board.setOverlay({ wrong: uci, lastMove: null });
     const sentences = ["Bu hamle doğru değil."];
     if (missedMate) sentences.push("Burada mat vardı.");
     else if (loss !== null && loss >= 50) sentences.push("Motora göre yaklaşık " + pawns(loss) + " piyon kaybettiriyor.");
-    view.status(sentences.join(" "), "problem");
     const reply = moveLine?.pv?.[1];
-    if (reply) {
-      later(() => {
-        board.setOverlay({ threat: reply });
-        const plies = expandLine(info.after, moveLine.pv.slice(1), 1);
-        const text = describeReply(info.after, reply, uci.slice(2, 4));
-        const value = valueFor(moveLine, item.fen, pov);
-        const evalText = value === null ? "" : Math.abs(value) >= 2900
-          ? (value > 0 ? " Yine de mat sende." : " Devamında mat oluyorsun.")
-          : " Konum senin açından " + pawns(value, true) + ".";
-        view.status(sentences.join(" ") + " " + (plies.length ? text : "") + evalText + " Tekrar dene.", "problem");
-      }, 650);
-      takeBack(2900, uci);
-    } else {
+    if (!reply || !fenAfter(info.after, reply)) {
       view.status(sentences.join(" ") + " Tekrar dene.", "problem");
       takeBack(1300, uci);
+      return;
     }
+    view.status(sentences.join(" ") + " Rakibin cevabını bekle.", "problem");
+    try {
+      await pacer.wait(reply, { since });
+    } catch {
+      return;
+    }
+    if (!ctx.alive()) return;
+    await board.playMove(reply);
+    if (!ctx.alive()) return;
+    board.setOverlay({ wrong: uci });
+    const text = describeReply(info.after, reply, uci.slice(2, 4));
+    const value = valueFor(moveLine, item.fen, pov);
+    const evalText = value === null ? "" : Math.abs(value) >= 2900
+      ? (value > 0 ? " Yine de mat sende." : " Devamında mat oluyorsun.")
+      : " Konum senin açından " + pawns(value, true) + ".";
+    view.status(sentences.join(" ") + " " + text + evalText + " Tekrar dene.", "problem");
+    try {
+      await pacer.sleep(HOLD_MS);
+    } catch {
+      return;
+    }
+    if (!ctx.alive()) return;
+    await board.animateTo(info.after, { lastMove: reply, reverse: true, keepMarks: true, highlight: uci });
+    if (!ctx.alive()) return;
+    board.setOverlay({ wrong: uci });
+    await board.animateTo(item.fen, { lastMove: uci, reverse: true, keepMarks: true });
+    if (!ctx.alive()) return;
+    if (board.fen() !== item.fen) board.setPosition(item.fen, { keepMarks: true });
+    unlock(uci);
   }
 
   function solved(uci, san, alsoGood, best, longerMate = false) {
@@ -228,7 +260,7 @@ export function startPuzzle(ctx) {
 
         stepper.go(i);
         i++;
-        if (i < stepper.length) later(step, 900);
+        if (i < stepper.length) later(step, BRISK_MS);
       };
       later(step, 300);
     }
@@ -262,6 +294,7 @@ export function startPuzzle(ctx) {
     destroy() {
       timers.forEach(clearTimeout);
       timers.clear();
+      pacer.cancel();
       if (!finished && tries > 0) {
         ctx.log("result", {
           solved: false, tries: tries + (hinted ? 1 : 0), revealed: false,

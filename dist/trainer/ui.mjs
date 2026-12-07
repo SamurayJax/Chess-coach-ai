@@ -10,6 +10,7 @@ import { startSparring } from "./sparring.mjs";
 import { mountChat } from "./chat.mjs";
 import { mountNotes, notePrompt } from "./notes.mjs";
 import { START_FEN, chessOrNull, colorName } from "./chess-util.mjs";
+import { WAIT_OPTIONS, getSetting, onSettingsChange, setSetting } from "./settings.mjs";
 import { button, h } from "./dom.mjs";
 
 const SHORT_TYPES = { puzzle: "Bulmaca", lesson: "Ders", sparring: "Maç" };
@@ -77,7 +78,19 @@ export function mountTrainer(root, coach) {
   const promptEl = h("p", { class: "tr-prompt" });
   const statusEl = h("p", { class: "tr-status", role: "status", "aria-live": "polite" }, "Antrenman yükleniyor…");
   const actionsEl = h("div", { class: "tr-actions" });
-  const head = h("div", { class: "card tr-head" }, badges, titleEl, turnEl, promptEl, statusEl, actionsEl);
+  // Opponent "thinking" state: countdown plus a button that plays the reply as soon as it is ready.
+  let skipHandler = null;
+  const thinkText = h("span", { class: "tr-think-text" });
+  const skipButton = button("Beklemeden oyna", () => skipHandler?.(), "small-btn tr-skip");
+  const thinkingEl = h("div", { class: "tr-thinking", hidden: true },
+    h("span", { class: "tr-think-dot", "aria-hidden": "true" }), thinkText, skipButton);
+  const waitSelect = h("select", { class: "tr-wait-select", id: "tr-wait-select" },
+    WAIT_OPTIONS.map((value) => h("option", { value: String(value) }, value ? value + " sn" : "Yok")));
+  waitSelect.value = String(getSetting("opponentWait"));
+  waitSelect.addEventListener("change", () => setSetting("opponentWait", waitSelect.value));
+  onSettingsChange((name, value) => { if (name === "opponentWait") waitSelect.value = String(value); });
+  const waitControl = h("div", { class: "tr-wait" }, h("label", { for: "tr-wait-select" }, "Rakip bekleme süresi"), waitSelect);
+  const head = h("div", { class: "card tr-head" }, badges, titleEl, turnEl, promptEl, statusEl, thinkingEl, actionsEl, waitControl);
 
   const tabNames = [["work", "Çalışma"], ["chat", "Sohbet"], ["notes", "Notlar"]];
   const tabs = new Map();
@@ -287,6 +300,28 @@ export function mountTrainer(root, coach) {
     token++;
     try { old?.destroy?.(); } catch { /* keep going */ }
     analyzer.cancelAll();
+    showThinking(null);
+  }
+
+  function showThinking(state) {
+    if (!state) {
+      skipHandler = null;
+      if (thinkingEl.hidden) return;
+      // Keep keyboard focus on the page when the focused skip button disappears.
+      const refocus = document.activeElement === skipButton;
+      thinkingEl.hidden = true;
+      if (refocus) board.element.focus();
+      return;
+    }
+    skipHandler = state.onSkip;
+    const text = "Rakip düşünüyor…" + (state.left > 0 ? " " + state.left + " sn" : "");
+    if (thinkText.textContent !== text) thinkText.textContent = text;
+    // Nothing left to skip once it was pressed or the wait is over (the engine is still searching).
+    const idle = state.skipped || state.left <= 0;
+    if (idle && document.activeElement === skipButton) board.element.focus();
+    skipButton.disabled = idle;
+    skipButton.textContent = state.skipped ? "Hazır olunca oynayacak" : "Beklemeden oyna";
+    thinkingEl.hidden = false;
   }
 
   function view(myToken) {
@@ -298,6 +333,7 @@ export function mountTrainer(root, coach) {
         statusEl.dataset.tone = tone;
       },
       turn(fen) { if (live()) turnEl.textContent = turnLine(fen); },
+      thinking(state) { if (live()) showThinking(state); },
       progress(text) { if (live()) progressEl.textContent = text; },
       actions(list) {
         if (!live()) return;

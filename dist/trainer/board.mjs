@@ -6,7 +6,13 @@
 // The right button never moves a piece. A left click that neither selects a
 // piece nor plays a move clears the user's marks. Keyboard: arrow keys move a
 // cursor, Enter or Space acts like a click, Escape clears the selection.
-import { Chess, PIECE_NAMES, UCI_RE, chessOrNull, pieceListLabel } from "./chess-util.mjs";
+//
+// Programmatic moves can slide: playMove() and animateTo() move a floating
+// copy of the piece across the board while the cells show a "display"
+// position (the origin squares emptied). The logical position (fen()) is the
+// target from the start; the cells catch up when the slide ends.
+import { Chess, PIECE_NAMES, UCI_RE, chessOrNull, pieceListLabel, playUci } from "./chess-util.mjs";
+import { reducedMotion, slideMs } from "./settings.mjs";
 
 const FILES = "abcdefgh";
 const SVG = "http://www.w3.org/2000/svg";
@@ -17,6 +23,8 @@ const STYLES = {
   wrong: { color: "#d2452f", opacity: .82 },
   threat: { color: "#e8902a", opacity: .9 },
 };
+const BADGE_KINDS = new Set(["mistake", "blunder", "good", "info"]);
+const placement = (chess) => chess.fen().split(" ")[0];
 
 function el(tag, className) {
   const node = document.createElement(tag);
@@ -28,6 +36,21 @@ function svg(name, attrs) {
   const node = document.createElementNS(SVG, name);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
   return node;
+}
+
+// Pieces that travel for a verbose chess.js move: the mover, plus the rook when castling.
+function slidesOf(move) {
+  const slides = [{ from: move.from, to: move.to, piece: { color: move.color, type: move.piece } }];
+  const rank = move.from[1];
+  if (move.flags.includes("k")) slides.push({ from: "h" + rank, to: "f" + rank, piece: { color: move.color, type: "r" } });
+  if (move.flags.includes("q")) slides.push({ from: "a" + rank, to: "d" + rank, piece: { color: move.color, type: "r" } });
+  return slides;
+}
+
+function boardMap(chess) {
+  const map = new Map();
+  for (const piece of chess.board().flat()) if (piece) map.set(piece.square, { color: piece.color, type: piece.type });
+  return map;
 }
 
 function isKnightJump(from, to) {
@@ -44,12 +67,14 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
   host.setAttribute("aria-label", label);
   const grid = el("div", "tb-grid");
   const layer = svg("svg", { class: "tb-arrows", viewBox: "0 0 80 80", "aria-hidden": "true", focusable: "false" });
+  const floats = el("div", "tb-anim");
+  floats.setAttribute("aria-hidden", "true");
   const promo = el("div", "tb-promo");
   promo.hidden = true;
   const described = el("span", "visually-hidden");
   described.id = "tb-desc-" + Math.random().toString(36).slice(2, 8);
   host.setAttribute("aria-describedby", described.id);
-  host.replaceChildren(grid, layer, promo, described);
+  host.replaceChildren(grid, floats, layer, promo, described);
 
   let chess = new Chess();
   let orientation = "w";
@@ -61,8 +86,12 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
   let right = null;
   let pendingPromotion = null;
   let overlay = {};
+  let anim = null;
   const marks = new Set();
   const arrows = new Map();
+  const drawStarts = new Map();
+  let shownArrows = new Set();
+  let pruneQueued = false;
 
   const square = (row, col) => orientation === "w" ? FILES[col] + (8 - row) : FILES[7 - col] + (row + 1);
   function point(sq) {
@@ -81,7 +110,8 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
     return square(row, col);
   }
 
-  const canMove = () => movable && chess.turn() === movable && !pendingPromotion;
+  const canMove = () => movable && chess.turn() === movable && !pendingPromotion && !anim;
+  const pieceAt = (sq) => anim ? anim.display.get(sq) : chess.get(sq);
   const targets = (from) => canMove() && from ? chess.moves({ square: from, verbose: true }) : [];
   function ownsMoves(sq) {
     if (!canMove()) return false;
@@ -95,7 +125,11 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
     const lastSquares = overlay.lastMove ? [overlay.lastMove.slice(0, 2), overlay.lastMove.slice(2, 4)] : [];
     const wrongSquares = overlay.wrong ? [overlay.wrong.slice(0, 2), overlay.wrong.slice(2, 4)] : [];
     const previewSquares = overlay.previewMove ? [overlay.previewMove.slice(0, 2), overlay.previewMove.slice(2, 4)] : [];
-    const checkSquare = chess.inCheck()
+    const badges = new Map();
+    for (const badge of Array.isArray(overlay.badges) ? overlay.badges : []) {
+      if (badge && /^[a-h][1-8]$/.test(badge.square) && badge.text != null && String(badge.text) !== "") badges.set(badge.square, badge);
+    }
+    const checkSquare = !anim && chess.inCheck()
       ? chess.board().flat().find((piece) => piece && piece.type === "k" && piece.color === chess.turn())?.square
       : null;
     const cells = [];
@@ -113,7 +147,7 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
         if (keyboard && sq === cursor && document.activeElement === host) cell.classList.add("cursor");
         const target = targetSet.get(sq);
         if (target) cell.classList.add("target", target.captured ? "capture" : "quiet");
-        const piece = chess.get(sq);
+        const piece = pieceAt(sq);
         if (piece) {
           const img = el("img");
           img.src = "assets/" + piece.color + piece.type + ".png";
@@ -133,15 +167,112 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
           coord.textContent = sq[1];
           cell.append(coord);
         }
+        const badge = badges.get(sq);
+        if (badge) {
+          const tag = el("span", "tb-badge " + (BADGE_KINDS.has(badge.kind) ? badge.kind : "info"));
+          tag.textContent = String(badge.text);
+          cell.append(tag);
+        }
         cells.push(cell);
       }
     }
     grid.replaceChildren(...cells);
-    described.textContent = (chess.turn() === "w" ? "Sıra beyazda. " : "Sıra siyahta. ") + pieceListLabel(chess);
+    const badgeText = [...badges.values()].map((badge) => badge.square + ": " + badge.text + ".").join(" ");
+    described.textContent = (chess.turn() === "w" ? "Sıra beyazda. " : "Sıra siyahta. ") + pieceListLabel(chess)
+      + (badgeText ? ". " + badgeText : "");
+    if (anim && anim.orientation !== orientation) placeFloats();
     paint();
   }
 
-  function addArrow(from, to, style, width = 1.7) {
+  // Slide animation. anim = { display, items: [{ node, slide, animation }], orientation, timer, resolve }.
+  function cellBox(sq) {
+    const p = point(sq);
+    return { col: (p.x - 5) / 10, row: (p.y - 5) / 10 };
+  }
+
+  function placeFloats() {
+    anim.orientation = orientation;
+    for (const item of anim.items) {
+      const a = cellBox(item.slide.from);
+      const b = cellBox(item.slide.to);
+      const dx = (b.col - a.col) * 100;
+      const dy = (b.row - a.row) * 100;
+      item.node.style.left = a.col * 12.5 + "%";
+      item.node.style.top = a.row * 12.5 + "%";
+      const keyframes = [
+        { transform: "translate(0, 0) scale(1)" },
+        { transform: `translate(${dx / 2}%, ${dy / 2}%) scale(1.06)`, offset: .5 },
+        { transform: `translate(${dx}%, ${dy}%) scale(1)` },
+      ];
+      if (item.animation) item.animation.effect.setKeyframes(keyframes);
+      else item.animation = item.node.animate(keyframes, { duration: anim.ms, easing: "ease-in-out", fill: "forwards" });
+    }
+  }
+
+  // Ends the running slide (if any): drops the floats and shows the logical position.
+  function stopAnim(ok, repaint = true) {
+    if (!anim) return;
+    const { timer, items, resolve } = anim;
+    anim = null;
+    clearTimeout(timer);
+    for (const item of items) item.animation?.cancel();
+    floats.replaceChildren();
+    delete host.dataset.animating;
+    if (repaint) render();
+    resolve(ok);
+  }
+
+  // Starts a slide over `display` (a square -> piece map without the travelling pieces).
+  // Resolves true at the end, false when cut short.
+  function startSlide(display, slides, ms) {
+    if (!(ms > 0) || !slides.length || document.hidden) {
+      render();
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const current = { display, items: [], orientation, ms, resolve, timer: 0 };
+      for (const slide of slides) {
+        const node = el("div", "tb-float");
+        const img = el("img");
+        img.src = "assets/" + slide.piece.color + slide.piece.type + ".png";
+        img.alt = "";
+        img.draggable = false;
+        node.append(img);
+        floats.append(node);
+        current.items.push({ node, slide });
+      }
+      anim = current;
+      host.dataset.animating = "true";
+      placeFloats();
+      render();
+      const done = () => { if (anim === current) stopAnim(true); };
+      // The timer covers background tabs, where animation events can stall. A busy main thread
+      // can delay the animation's start, so a visible, still running slide gets more time.
+      const check = () => {
+        if (anim !== current) return;
+        const animation = current.items[0].animation;
+        const time = Number(animation?.currentTime) || 0;
+        if (!document.hidden && animation?.playState === "running" && time < ms) {
+          current.timer = setTimeout(check, ms - time + 150);
+        } else done();
+      };
+      current.timer = setTimeout(check, ms + 150);
+      current.items[0].animation.finished.then(done, () => {});
+    });
+  }
+
+  // Common reset before a programmatic position change.
+  function settle() {
+    stopAnim(false, false);
+    selected = null;
+    endDrag();
+    if (pendingPromotion) closePromotion();
+  }
+
+  const drawMs = () => reducedMotion() ? 200 : 500;
+
+  // elapsed: ms since an overlay arrow first appeared (draws itself in), or null for an instant arrow.
+  function addArrow(from, to, style, width = 1.7, elapsed = null) {
     const a = point(from);
     const b = point(to);
     const bend = isKnightJump(from, to)
@@ -157,18 +288,30 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
     const neck = { x: tip.x - 3.4 * ux, y: tip.y - 3.4 * uy };
     const wing = 2.4;
     const group = svg("g", { opacity: style.opacity, "data-arrow": from + to });
-    group.append(
-      svg("path", {
-        d: `M ${a.x} ${a.y} L ${bend.x} ${bend.y} L ${neck.x} ${neck.y}`,
-        fill: "none", stroke: style.color, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round",
-      }),
-      svg("polygon", {
-        points: `${tip.x},${tip.y} ${neck.x - uy * wing},${neck.y + ux * wing} ${neck.x + uy * wing},${neck.y - ux * wing}`,
-        fill: style.color,
-      }),
-    );
+    const line = svg("path", {
+      d: `M ${a.x} ${a.y} L ${bend.x} ${bend.y} L ${neck.x} ${neck.y}`, pathLength: 1,
+      fill: "none", stroke: style.color, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round",
+    });
+    const head = svg("polygon", {
+      points: `${tip.x},${tip.y} ${neck.x - uy * wing},${neck.y + ux * wing} ${neck.x + uy * wing},${neck.y - ux * wing}`,
+      fill: style.color,
+    });
+    group.append(line, head);
     layer.append(group);
+    const total = drawMs();
+    if (elapsed === null || elapsed >= total || typeof line.animate !== "function") return;
+    group.dataset.drawing = "true";
+    const grow = line.animate(
+      [{ strokeDasharray: "1 1", strokeDashoffset: 1 }, { strokeDasharray: "1 1", strokeDashoffset: 0 }],
+      { duration: total * .8, easing: "ease-out", fill: "backwards" },
+    );
+    const show = head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: total * .3, delay: total * .7, fill: "backwards" });
+    grow.currentTime = show.currentTime = elapsed;
+    show.finished.then(() => delete group.dataset.drawing, () => {});
   }
+
+  // Like playUci, but a 4-letter pawn move to the last rank promotes to a queen.
+  const playLoose = (game, uci) => playUci(game, uci) || (typeof uci === "string" && uci.length === 4 ? playUci(game, uci + "q") : null);
 
   function arrowsOf(value) {
     return (Array.isArray(value) ? value : value ? [value] : []).filter((uci) => typeof uci === "string" && UCI_RE.test(uci));
@@ -182,8 +325,25 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
         cx: c.x, cy: c.y, r: 4.35, fill: "none", stroke: STYLES.user.color, "stroke-width": .9, opacity: .9, "data-mark": sq,
       }));
     }
+    const now = performance.now();
+    const shown = new Set();
     for (const kind of ["preview", "best", "wrong", "threat"]) {
-      for (const uci of arrowsOf(overlay[kind])) addArrow(uci.slice(0, 2), uci.slice(2, 4), STYLES[kind]);
+      for (const uci of arrowsOf(overlay[kind])) {
+        const key = kind + ":" + uci.slice(0, 4);
+        shown.add(key);
+        if (!drawStarts.has(key)) drawStarts.set(key, now);
+        addArrow(uci.slice(0, 2), uci.slice(2, 4), STYLES[kind], 1.7, now - drawStarts.get(key));
+      }
+    }
+    // An arrow removed and shown again before the next frame (setPosition + setOverlay in one
+    // tick) was never off screen, so it keeps its draw state; one gone for a frame draws again.
+    shownArrows = shown;
+    if (!pruneQueued && [...drawStarts.keys()].some((key) => !shown.has(key))) {
+      pruneQueued = true;
+      requestAnimationFrame(() => {
+        pruneQueued = false;
+        for (const key of drawStarts.keys()) if (!shownArrows.has(key)) drawStarts.delete(key);
+      });
     }
     for (const { from, to } of arrows.values()) addArrow(from, to, STYLES.user);
     if (right && right.to && right.to !== right.from) addArrow(right.from, right.to, { ...STYLES.user, opacity: .5 });
@@ -437,12 +597,72 @@ export function createBoard(host, { onMove = () => {}, label = "Antrenman tahtas
         arrows.clear();
       }
       chess = next;
-      selected = null;
-      endDrag();
-      if (pendingPromotion) closePromotion();
+      settle();
       overlay = { lastMove };
       render();
       return true;
+    },
+    playMove(uci, { ms = slideMs() } = {}) {
+      const next = chessOrNull(chess.fen());
+      const move = next && playLoose(next, uci);
+      if (!move) return Promise.resolve(false);
+      settle();
+      const display = boardMap(chess);
+      const slides = slidesOf(move);
+      for (const slide of slides) display.delete(slide.from);
+      chess = next;
+      overlay = { lastMove: move.from + move.to + (move.promotion ?? "") };
+      return startSlide(display, slides, ms);
+    },
+    animateTo(fen, { lastMove = null, reverse = false, ms = slideMs(), keepMarks = false, highlight = null } = {}) {
+      const target = chessOrNull(fen);
+      if (!target) return Promise.resolve(false);
+      const valid = typeof lastMove === "string" && UCI_RE.test(lastMove);
+      let display = null;
+      let slides = [];
+      if (valid && !reverse) {
+        // Best case: lastMove leads from the shown position to fen, so captures, castling and promotion look right.
+        const trial = chessOrNull(chess.fen());
+        const move = trial && playLoose(trial, lastMove);
+        if (move && placement(trial) === placement(target)) {
+          display = boardMap(chess);
+          slides = slidesOf(move);
+          for (const slide of slides) display.delete(slide.from);
+        } else if (target.get(lastMove.slice(2, 4))) {
+          display = boardMap(target);
+          slides = [{ from: lastMove.slice(0, 2), to: lastMove.slice(2, 4), piece: target.get(lastMove.slice(2, 4)) }];
+          display.delete(lastMove.slice(2, 4));
+        }
+      } else if (valid) {
+        // fen is the position before lastMove; the piece travels back from its target square.
+        const after = chessOrNull(fen);
+        const move = after && playLoose(after, lastMove);
+        if (move) {
+          display = boardMap(target);
+          slides = slidesOf(move).map((slide) => ({ from: slide.to, to: slide.from, piece: after.get(slide.to) || slide.piece }));
+          for (const slide of slides) display.delete(slide.to);
+        } else if (target.get(lastMove.slice(0, 2))) {
+          display = boardMap(target);
+          slides = [{ from: lastMove.slice(2, 4), to: lastMove.slice(0, 2), piece: target.get(lastMove.slice(0, 2)) }];
+          display.delete(lastMove.slice(0, 2));
+        }
+      }
+      if (!keepMarks && target.fen() !== chess.fen()) {
+        marks.clear();
+        arrows.clear();
+      }
+      settle();
+      chess = target;
+      overlay = { lastMove: reverse ? highlight : lastMove };
+      if (!display) {
+        render();
+        return Promise.resolve(true);
+      }
+      return startSlide(display, slides, ms);
+    },
+    animating: () => Boolean(anim),
+    cancelAnimation() {
+      stopAnim(false);
     },
     setOverlay(changes) {
       overlay = { ...overlay, ...changes };

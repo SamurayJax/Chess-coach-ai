@@ -82,6 +82,11 @@ class App:
         if problem:
             state["setupError"] = problem
         if config is None:
+            # Without any setup there is no record folder: the page keeps results in the
+            # browser (local mode) instead of queueing events the server cannot store.
+            if not problem:
+                state["ok"] = False
+                state["setupError"] = NOT_SETUP
             return state
         state["username"] = config["username"]
         folder = record_dir(config, self.root)

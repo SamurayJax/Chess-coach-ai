@@ -31,12 +31,15 @@ Sunucu yalnızca kendi bilgisayarından erişilir. Stockfish 19 Lite tek iş par
 
 ## Antrenman
 
+**Genel bakış** ve **Maç arşivi** tahtalarında maç kendi kendine oynar. Kritik anda hatalı hamlenin karesinde "Hata" yazar ve motorun önerisi, sen doğru hamleyi deneyene ya da istenene kadar gizli kalır. **Kaybettiğin maçları incele** kayıpları sırayla oynatır.
+
 **Antrenman** sekmesi doğrudan oynanabilir bir tahta açar. Taşı sürükleyerek ya da önce taşa, sonra hedef kareye tıklayarak oynarsın. Sağ tık kareyi işaretler, sağ tuşla sürüklemek ok çizer.
 
 - **Bulmaca.** Bütün maçlarındaki hatalarından (önce kaybettiklerin, sonra berabere bitenler ve kazandıkların) ve asistanın hazırladığı setten gelir. Yanlış hamlede rakibin en güçlü cevabı tahtada gösterilir. Çözümden sonra motorun devam yolu, yakın alternatifler ve maçta oynadığın hamle görünür.
 - **Not ve tekrar.** Hatadan sonra neden o hamleyi oynadığını yazarsın. Konum birkaç gün sonra yeniden gelir. Çözemezsen eski notun gösterilir ve yeni not yazmadan geçemezsin.
 - **Açılış dersi.** Asistan zorlandığın açılış için hamle sırasını hazırlar, rakibin hamlelerini tahta oynar.
-- **Analiz maçı.** Rakip senin seviyene ayarlı motordur ve bilerek cezalandırılabilir hatalar yapar. Maç sonunda hangi hataları cezalandırdığın ve kendi hataların listelenir.
+- **Analiz maçı.** Rakip varsayılan olarak insan gibi oynar: çoğu hamlesi iyidir, seviyene göre ara sıra dikkatsizlik ya da taş bırakan bir hata yapar. Kısa ceza dersleri için bilerek taş bırakan rakip de seçilebilir. Maç sonunda hangi hataları cezalandırdığın ve kendi hataların listelenir.
+- **Rakip bekleme süresi.** Rakip hamlesinden önce ayardaki süre kadar bekler (varsayılan 5 sn) ve taş kareden kareye kayar. **Beklemeden oyna** beklemeyi atlar.
 - **Sohbet.** Tahtanın yanından asistanına konum hakkında kısa soru sorabilirsin. Açmak için `python scripts/coach-record.py chat --preset claude` ya da `--preset codex`. Sohbet kendi asistan aboneliğini kullanır ve varsayılan olarak kapalıdır.
 
 Sonuçların ve notların seçtiğin kayıt klasörüne yazılır, asistan bir sonraki `Chess` oturumunda okur. Biçimler için [antrenman biçimine](docs/antrenman-formati.md) bak. Düz dosya sunumuyla (`python -m http.server --directory dist`) arayüz yine açılır, ama sonuçlar yalnızca tarayıcıda kalır ve sohbet kapalıdır.

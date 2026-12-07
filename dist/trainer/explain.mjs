@@ -5,6 +5,7 @@ import { button, h } from "./dom.mjs";
 /**
  * A stepper that previews a line on the board.
  * plies: from expandLine(); fen: start position; onHome: draws the start state.
+ * One step forward or back slides the piece; longer jumps (or { instant: true }) are shown at once.
  */
 export function createStepper(board, fen, plies, { onHome, label = "Hat" } = {}) {
   let index = -1;
@@ -16,7 +17,8 @@ export function createStepper(board, fen, plies, { onHome, label = "Hat" } = {})
     h("div", { class: "tr-chips", role: "group", "aria-label": label }, chips),
     h("div", { class: "tr-stepper-controls" }, prev, next, home));
 
-  function go(target) {
+  function go(target, { instant = false } = {}) {
+    const from = index;
     index = Math.max(-1, Math.min(plies.length - 1, target));
     chips.forEach((chip, i) => {
       chip.setAttribute("aria-pressed", String(i === index));
@@ -25,14 +27,14 @@ export function createStepper(board, fen, plies, { onHome, label = "Hat" } = {})
     prev.disabled = index < 0;
     next.disabled = index >= plies.length - 1;
     home.disabled = index < 0;
-    if (index < 0) {
-      board.setPosition(fen, { keepMarks: true });
-      onHome?.();
-    } else {
-      const ply = plies[index];
-      board.setPosition(ply.after, { keepMarks: true });
-      board.setOverlay({ previewMove: ply.uci, preview: ply.uci });
-    }
+    const shown = index < 0 ? fen : plies[index].after;
+    if (!instant && index === from + 1 && board.fen() === (plies[from]?.after ?? fen)) {
+      board.animateTo(shown, { lastMove: plies[index].uci, keepMarks: true });
+    } else if (!instant && index === from - 1 && board.fen() === plies[from].after) {
+      board.animateTo(shown, { lastMove: plies[from].uci, reverse: true, keepMarks: true, highlight: plies[index]?.uci ?? null });
+    } else board.setPosition(shown, { keepMarks: true });
+    if (index < 0) onHome?.();
+    else board.setOverlay({ previewMove: plies[index].uci, preview: plies[index].uci });
   }
   prev.disabled = true;
   home.disabled = true;

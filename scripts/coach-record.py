@@ -541,8 +541,10 @@ def cmd_results(args) -> int:
         print("\nAnaliz maçları:")
         for game in report["games"]:
             rating = f", rakip {game['rating']}" if game["rating"] else ""
-            print(f"- {game['date']} · {name(game)} · {game['color']}{rating} · {OUTCOMES[game['outcome']]}, "
-                  f"{game['moves']} hamle · kurulan hata {game['planted']}: {game['punished']} cezalandırıldı, "
+            model = {"human": ", insan gibi", "planted": ", bilerek hata"}.get(game.get("opponent"), "")
+            mistakes = "rakibin hatası" if game.get("opponent") == "human" else "kurulan hata"
+            print(f"- {game['date']} · {name(game)} · {game['color']}{rating}{model} · {OUTCOMES[game['outcome']]}, "
+                  f"{game['moves']} hamle · {mistakes} {game['planted']}: {game['punished']} cezalandırıldı, "
                   f"{game['missed']} kaçırıldı · kendi hatan {len(game['userMistakes'])}")
             for mistake in game["userMistakes"][:10]:
                 loss = f", kayıp {mistake['loss']}" if mistake.get("loss") is not None else ""

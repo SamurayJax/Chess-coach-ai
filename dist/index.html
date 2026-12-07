@@ -5,19 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Stockfish destekli satranç analizi ve çalışma planı.">
-  <title>Kişisel Satranç Koçu</title>
+  <title>Chess Coach AI</title>
   <link rel="icon" href="assets/wn.png" type="image/png">
   <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
-  <script type="module" src="coach-tools.mjs"></script>
-  <link rel="stylesheet" href="board-arrows.css">
   <link rel="stylesheet" href="trainer/trainer.css">
+  <script type="module" src="app.js"></script>
+  <script type="module" src="coach-tools.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#icerik">İçeriğe geç</a>
   <header class="site-head">
     <div class="wrap head-inner">
-      <a class="brand" href="#genel"><span class="brand-icon" aria-hidden="true"><img src="assets/wn.png" alt=""></span><span id="brand-name">Kişisel Koç</span></a>
+      <a class="brand" href="#genel"><span class="brand-icon" aria-hidden="true"><img src="assets/wn.png" alt=""></span><span id="brand-name">Chess Coach AI</span></a>
       <nav aria-label="Ana menü">
         <a href="#genel" data-tab="genel">Genel bakış</a>
         <a href="#maclar" data-tab="maclar">Maç arşivi</a>
@@ -35,7 +34,7 @@
           <div>
             <div class="hero-meta"><span class="signal"></span> Rapid <span id="hero-time" hidden><span class="meta-dot"></span><span id="hero-time-value"></span></span></div>
             <h1 id="profile-name">Satranç analizi</h1>
-            <p>Rapid maçların, kritik kararların ve bu haftanın çalışması.</p>
+            <p>Maç analizin ve kişisel çalışma planın.</p>
           </div>
           <div class="hero-date"><span>Analiz dönemi</span><strong id="date-range"></strong><button class="text-link" id="refresh-report" type="button">Yerel raporu yenile</button></div>
         </div>
@@ -47,7 +46,7 @@
           <p id="coach-update-text"></p>
         </section>
         <div class="section-head">
-          <div><h2>Kritik anlar</h2><p>Kendi maçlarından seçilen pozisyonları adım adım incele.</p></div>
+          <div><h2>Kritik anlar</h2><p>Maç kendi kendine oynar. Kritik anda dur, kendi hamleni tahtada dene.</p></div>
           <div class="section-actions">
             <button class="text-link" id="copy-summary" type="button">Koçluk özetini kopyala</button>
             <a class="text-link" href="#maclar">Tüm maçlar</a>
@@ -55,14 +54,10 @@
         </div>
         <p id="summary-note" class="refresh-note" role="status"></p>
         <div class="analysis-grid">
-          <div class="card board-card">
+          <div class="card board-card" id="feature-card">
             <div class="board-hd"><div><strong id="feature-match"></strong><small id="feature-meta"></small></div><button id="feature-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
-            <div class="board-wrap"><div class="board" id="feature-board" role="img"></div></div>
-            <div class="board-controls">
-              <button class="small-btn" id="feature-prev" type="button">Önceki</button>
-              <span id="feature-position" aria-live="polite"></span>
-              <button class="small-btn" id="feature-next" type="button">Sonraki</button>
-            </div>
+            <div class="board-wrap"><div class="board" id="feature-board"></div></div>
+            <div class="replay" id="feature-replay"></div>
           </div>
           <div class="card insight-card">
             <div class="insight-heading"><span class="section-label">Haftanın odağı</span><h3 id="focus-title">Üstünlüğü koru</h3><p id="focus-summary"></p></div>
@@ -70,6 +65,7 @@
             <div class="move-detail">
               <div class="move-pair"><div><span>Oynadığın</span><strong id="played"></strong></div><div><span>Stockfish önerisi</span><strong id="best"></strong></div></div>
               <p id="feature-note"></p>
+              <button class="small-btn reveal-btn" id="feature-reveal" type="button">Çözümü göster</button>
             </div>
             <div class="detail-links"><button type="button" class="text-link" id="feature-open">Maçı incele</button><a id="chess-link" href="#" target="_blank" rel="noopener">Chess.com’da aç</a></div>
           </div>
@@ -92,13 +88,14 @@
         <div class="archive-grid">
           <div class="card archive-list-card">
             <div class="list-head"><h2>Maçlar</h2><label class="visually-hidden" for="result-filter">Sonuca göre filtrele</label><select id="result-filter"><option value="all">Tüm sonuçlar</option><option value="win">Galibiyet</option><option value="loss">Mağlubiyet</option><option value="draw">Beraberlik</option></select></div>
+            <div class="loss-review"><button class="small-btn" id="loss-review" type="button">Kaybettiğin maçları incele</button><small id="loss-review-note"></small></div>
             <div id="game-list" class="game-list" aria-label="Maç listesi"></div>
             <a class="text-link archive-practice" href="#antrenman">Hatalarımdan bulmaca çöz</a>
           </div>
-          <div class="card board-card archive-board">
+          <div class="card board-card archive-board" id="archive-card">
             <div class="board-hd"><div><strong id="archive-match"></strong><small id="archive-meta"></small></div><button id="archive-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
-            <div class="board-wrap"><div class="board" id="archive-position" role="img"></div></div>
-            <div class="board-controls"><button class="small-btn" id="archive-prev" type="button">Önceki</button><span id="archive-current" aria-live="polite"></span><button class="small-btn" id="archive-next" type="button">Sonraki</button></div>
+            <div class="board-wrap"><div class="board" id="archive-position"></div></div>
+            <div class="replay" id="archive-replay"></div>
             <div class="replay-meta"><span id="evaluation"></span><a class="text-link" id="archive-link" target="_blank" rel="noopener">Chess.com’da aç</a></div>
             <div id="move-list" class="move-list" aria-label="Maç hamleleri"></div>
             <section id="archive-mistakes" class="archive-mistakes" aria-label="Bu maçın en büyük hataları"></section>

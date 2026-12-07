@@ -111,6 +111,8 @@ class TrainingValidation(unittest.TestCase):
             ({"opening": ["e2e4"] * 41}, 2, "opening"),
             ({"mistakes": {"every": 6, "minLoss": 500, "maxLoss": 100}}, 2, "minLoss"),
             ({"startFen": "nope"}, 2, "'s1': startFen"),
+            ({"opponent": "robot"}, 2, "'s1': opponent"),
+            ({"opponent": None}, 2, "'s1': opponent null"),
         ]
         for change, index, expected in cases:
             data = training_set()
@@ -133,6 +135,20 @@ class TrainingValidation(unittest.TestCase):
         self.assertEqual(coach_lib.validate_training(absent, "ornek_oyuncu"), [])
         self.assertEqual(coach_lib.validate_training(training_set(items=[{**training_set()["items"][1], "theme": None}])), [])
 
+    def test_opponent_models(self):
+        # "human" is the default; "planted" keeps the deliberate-mistake drill driven by mistakes.
+        for model in ("human", "planted"):
+            data = training_set()
+            data["items"][2] = {**data["items"][2], "opponent": model}
+            self.assertEqual(coach_lib.validate_training(data, "ornek_oyuncu"), [], model)
+        human = training_set()
+        human["items"][2] = {k: v for k, v in human["items"][2].items() if k != "mistakes"}
+        self.assertEqual(coach_lib.validate_training(human, "ornek_oyuncu"), [])
+        # The field belongs to sparring items: on a lesson it is ignored like any other unknown field.
+        lesson = training_set()
+        lesson["items"][1] = {**lesson["items"][1], "opponent": "planted"}
+        self.assertEqual(coach_lib.validate_training(lesson, "ornek_oyuncu"), [])
+
     def test_set_level_rejections(self):
         self.assertTrue(coach_lib.validate_training(training_set(version=2)))
         self.assertTrue(coach_lib.validate_training(training_set(), "baska_oyuncu"))
@@ -152,6 +168,10 @@ class EventValidation(unittest.TestCase):
             self.assertEqual(clean["type"], kind)
         self.assertTrue(coach_lib.validate_event(event("attempt", "e1", best=None, bestSan=None, loss=None)))
         self.assertTrue(coach_lib.validate_event(event("result", "e2", itemId="oto:12345:17")))
+        for model in ("human", "planted"):
+            clean = coach_lib.validate_event(event("game", f"g-{model}", mode="sparring", opponent=model))
+            self.assertEqual(clean["opponent"], model)
+        self.assertNotIn("opponent", coach_lib.validate_event(event("game", "g-old", mode="sparring")))
 
     def test_invalid_events(self):
         bad = [
@@ -162,6 +182,7 @@ class EventValidation(unittest.TestCase):
             event("note", "x", text="  "), event("note", "x", reason="other"), event("game", "x", outcome="maybe"),
             event("game", "x", moves=["e2e4", "nope"]), event("game", "x", planted=[{"ply": 1}]),
             event("game", "x", userMistakes=[{"ply": 1, "played": "e2e4", "best": "zz"}]), "metin", [],
+            event("game", "x", opponent="robot"), event("game", "x", opponent=1),
         ]
         for item in bad:
             with self.assertRaises(coach_lib.EventError, msg=str(item)[:80]):
@@ -253,6 +274,7 @@ class ResultsLog(unittest.TestCase):
         game = summary["games"][0]
         self.assertEqual((game["title"], game["punished"], game["missed"], len(game["userMistakes"])),
                          ("Analiz maçı", 1, 1, 1))
+        self.assertIsNone(game["opponent"])  # older game events carry no opponent model
         later = coach_lib.results_summary(events, training_set(), on, since=date(2026, 1, 13))
         self.assertEqual(later["totals"]["results"], 1)
         self.assertEqual(len(later["due"]), 2)  # due ignores --since
@@ -526,7 +548,8 @@ class ServerTests(unittest.TestCase):
     def test_no_setup(self):
         self.config.unlink()
         status, state, _ = self.json("GET", "/api/state")
-        self.assertEqual((status, state["username"], state["chat"]["enabled"]), (200, None, False))
+        self.assertEqual((status, state["ok"], state["username"], state["chat"]["enabled"]), (200, False, None, False))
+        self.assertIn("Kurulum", state["setupError"])
         status, answer, _ = self.json("POST", "/api/events", event("result", "a"))
         self.assertEqual((status, answer["ok"]), (503, False))
         self.assertIn("Kurulum", answer["error"])

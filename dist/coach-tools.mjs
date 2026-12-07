@@ -1,19 +1,9 @@
-import { mountBoardArrows } from "./board-arrows.mjs";
 import { mountEnginePanel } from "./engine-panel.mjs";
 import { mountTrainer } from "./trainer/ui.mjs";
 import { mountArchiveMistakes } from "./archive-mistakes.mjs";
 
 const coach = window.chessCoach;
-const boardElements = document.querySelectorAll(".board");
-boardElements.forEach((board) => {
-  mountBoardArrows(board);
-  if (board.coachPosition) {
-    board.dispatchEvent(new CustomEvent("coach:board-drawn", { detail: board.coachPosition }));
-  }
-});
-
-const archiveBoard = document.getElementById("archive-position");
-const engine = mountEnginePanel(document.getElementById("local-engine"), archiveBoard, coach.getArchive);
+const engine = mountEnginePanel(document.getElementById("local-engine"), coach.getArchivePosition, coach.setArchiveEngineMove);
 const trainer = mountTrainer(document.getElementById("trainer-root"), coach);
 coach.trainer = trainer;
 mountArchiveMistakes(document.getElementById("archive-mistakes"), coach);

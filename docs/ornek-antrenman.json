@@ -3,7 +3,7 @@
   "username": "ornek_oyuncu",
   "createdAt": "2026-01-13",
   "title": "Örnek set · Taş güvenliği",
-  "note": "Kurmaca örnek. Önce iki bulmacayı çöz, sonra İtalyan dersini ve kısa analiz maçını oyna.",
+  "note": "Kurmaca örnek. Önce iki bulmacayı çöz, sonra İtalyan dersini ve kısa analiz maçını oyna. Son öğe isteğe bağlı bir ceza dersidir.",
   "level": {
     "rating": 1100,
     "source": "kullanici"
@@ -118,14 +118,30 @@
         "g1f3",
         "b8c6"
       ],
+      "opponent": "human",
+      "rating": 1000,
+      "maxMoves": 40,
+      "explanation": "Rakip insan gibi oynar: çoğu hamlesi iyidir, ara sıra dikkatsizlik ya da taş bırakan bir hata yapar ve ne zaman yapacağı belli olmaz. Her hamleden önce rakibin son hamlesinin neyi koruyamadığını kontrol et."
+    },
+    {
+      "id": "ornek-ceza-dersi",
+      "type": "sparring",
+      "title": "Ceza dersi · Bırakılan taşı al",
+      "theme": "Hata cezalandırma",
+      "color": "black",
+      "opening": [
+        "e2e4",
+        "e7e5"
+      ],
+      "opponent": "planted",
       "rating": 1000,
       "mistakes": {
-        "every": 4,
-        "minLoss": 150,
+        "every": 3,
+        "minLoss": 200,
         "maxLoss": 600
       },
-      "maxMoves": 40,
-      "explanation": "Rakip her birkaç hamlede bir bilerek taş bırakır. Her hamleden önce rakibin son hamlesinin neyi koruyamadığını kontrol et."
+      "maxMoves": 20,
+      "explanation": "Kısa bir ceza dersi: rakip her üç hamlede bir bilerek taş bırakır. Amaç oyunu kazanmak değil, bırakılan taşı görmek."
     }
   ]
 }

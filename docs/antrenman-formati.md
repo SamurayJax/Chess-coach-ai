@@ -66,11 +66,11 @@ Tüm gövdeler UTF-8 JSON'dur ve en çok 256 KB olabilir. Her hata `{"ok":false,
 | `opening` | İsteğe bağlı ad, örneğin `İtalyan Açılışı · Kızarmış Ciğer` |
 | `startFen` | İsteğe bağlı başlangıç konumu. Yoksa standart başlangıç. Kullanmayacaksan alanı hiç yazma, `null` reddedilir |
 | `line` | Zorunlu, 1–60 adım. Her adım `{ "move": "e2e4", "comment": "…", "accept": ["d2d4"] }` |
-| `then` | `stop` (varsayılan) ya da `engine`. `engine` ise senaryo bitince rakip motor olur |
+| `then` | `stop` (varsayılan) ya da `engine`. `engine` ise senaryo bitince rakip insan gibi oynayan motor olur (aşağıdaki `human` modeli; seviye setin `level.rating` değerinden, yoksa rapordaki güncel puandan, o da yoksa 1200) |
 | `continueMoves` | `then: "engine"` için kullanıcının oynayacağı hamle sayısı, 1–40, varsayılan 8 |
 | `explanation` | İsteğe bağlı kapanış açıklaması |
 
-`line` iki tarafın hamlelerini sırayla içerir ve `startFen` konumundan itibaren yasal olmalıdır. Rakibin adımlarını site oynar. Kullanıcının adımlarında `move` ya da `accept` listesindeki bir hamle doğru sayılır, `comment` doğru hamleden sonra görünür. `accept` en çok 10 hamle içerir. Yanlış hamle geri alınır ve deneme olarak kaydedilir. Kullanıcı `accept` içindeki bir hamleyi oynarsa doğru sayılır, ama sonraki adımların yasal kalması için tahta ana `move` ile devam eder.
+`line` iki tarafın hamlelerini sırayla içerir ve `startFen` konumundan itibaren yasal olmalıdır. Rakibin adımlarını site oynar: kullanıcının hamlesinden sonra rakip bekleme süresi kadar bekler, sonra taş kareden kareye kayar (bkz. [Rakibin temposu](#rakibin-temposu)). Ders rakiple başlıyorsa ilk hamle kısa bir aralıkla gelir. Kullanıcının adımlarında `move` ya da `accept` listesindeki bir hamle doğru sayılır, `comment` doğru hamleden sonra görünür. `accept` en çok 10 hamle içerir. Yanlış hamle geri alınır ve deneme olarak kaydedilir. Kullanıcı `accept` içindeki bir hamleyi oynarsa doğru sayılır, ama sonraki adımların yasal kalması için tahta ana `move` ile devam eder.
 
 ### `type: "sparring"` · analiz maçı
 
@@ -79,17 +79,47 @@ Tüm gövdeler UTF-8 JSON'dur ve en çok 256 KB olabilir. Her hata `{"ok":false,
 | `color` | Zorunlu, kullanıcının rengi |
 | `startFen` | İsteğe bağlı başlangıç konumu. Kullanmayacaksan alanı hiç yazma, `null` reddedilir |
 | `opening` | İsteğe bağlı zorunlu açılış hamleleri listesi, en çok 40. İki taraf da bu sırayı oynar |
+| `opponent` | İsteğe bağlı rakip modeli: `human` (varsayılan) ya da `planted`. Kullanmayacaksan alanı hiç yazma, `null` reddedilir |
 | `rating` | İsteğe bağlı, bu maç için rakip seviyesi (400–2800). Yoksa `level.rating` |
-| `mistakes` | İsteğe bağlı `{ "every": 6, "minLoss": 150, "maxLoss": 450 }` |
+| `mistakes` | İsteğe bağlı, yalnızca `opponent: "planted"` ile kullanılır: `{ "every": 6, "minLoss": 150, "maxLoss": 450 }` |
 | `maxMoves` | İsteğe bağlı, kullanıcının en çok oynayacağı hamle sayısı, 10–200, varsayılan 60 |
 
-Rakip motordur ama bilerek hata yapar. `mistakes.every` kaç rakip hamlesinde bir hata arandığını, `minLoss` ve `maxLoss` hatanın piyonun yüzde biri cinsinden büyüklüğünü sınırlar. `every` 1–50, kayıp sınırları 0–3000 arasıdır. `mistakes` yoksa site seviyeden türetir. Site yalnızca net bir cezası olan hatayı seçer ve kullanıcının cezalandırıp cezalandırmadığını kaydeder.
+Rakip motordur. `opponent` nasıl oynayacağını seçer:
 
-`opening` hamlelerini site iki taraf için de kendisi oynar, tahta kullanıcıya açılıştan sonra geçer. Maç mat, pat, beraberlik kuralları, `maxMoves` sınırı ya da **Maçı bitir** ile sona erer. Hamle sınırı `draw`, **Maçı bitir** `abandoned` olarak kaydedilir. Analiz maçları **Bugün tekrar** listesine girmez.
+- **`human` · insan gibi oynayan motor (varsayılan).** Her hamlede önce hamlenin niteliği puana göre çekilir: en iyi, iyi (yarım piyondan az kayıp), dikkatsizlik (yaklaşık 0,5–1,2 piyon), hata (1,2–3 piyon) ya da büyük hata (3 piyondan fazla). Sonra bu aralıktaki bir aday oynanır. Hatalar belli bir sıraya göre değil, ara sıra gelir ve ortalama güç seviyeye yakın kalır. `mistakes` bu modelde kullanılmaz. Normal analiz maçı için bunu seç.
+- **`planted` · bilerek hata yapan motor.** Seviyesi düşürülmüş motor oynar ve her `mistakes.every` rakip hamlesinde bir bilerek hata arar. `minLoss` ve `maxLoss` hatanın piyonun yüzde biri cinsinden büyüklüğünü sınırlar. `every` 1–50, kayıp sınırları 0–3000 arasıdır. `mistakes` yoksa site seviyeden türetir. Hataların sık ve tahmin edilebilir geldiği kısa ceza dersleri için seç.
 
-#### Rakibin seviyesi ve hataları
+İki modelde de site yalnızca net bir cezası olan hatayı kaydeder ve kullanıcının cezalandırıp cezalandırmadığını maç sonunda gösterir. Net ceza: kullanıcının en iyi cevabı mat ediyor ya da değişimler bittikten sonra en az iki piyonluk malzeme kazanıyor. `human` modelde en az 1,5 piyon kaybettiren ve bu testi geçen her rakip hamlesi kaydedilir.
 
-Tarayıcıdaki Stockfish 19 Lite, `UCI_Elo` ile 1320–3190 arasını ve `Skill Level` 0–20 ayarını destekler. Seviye sırayla öğenin `rating` değerinden, setin `level.rating` değerinden, rapordaki güncel puandan alınır, hiçbiri yoksa 1200 olur.
+`opening` hamlelerini site iki taraf için de kendisi oynar, yaklaşık 1,2 saniye arayla, tahta kullanıcıya açılıştan sonra geçer. Maç mat, pat, beraberlik kuralları, `maxMoves` sınırı ya da **Maçı bitir** ile sona erer. Hamle sınırı `draw`, **Maçı bitir** `abandoned` olarak kaydedilir. Analiz maçları **Bugün tekrar** listesine girmez.
+
+#### Rakibin seviyesi
+
+Seviye sırayla öğenin `rating` değerinden, setin `level.rating` değerinden, rapordaki güncel puandan alınır, hiçbiri yoksa 1200 olur. Maçın başında site rakibi düz bir cümleyle söyler, örneğin "Rakip: insan gibi oynayan motor · yaklaşık 1100 puan".
+
+**`human` modeli.** Her rakip hamlesinde tarayıcıdaki Stockfish 19 Lite tam güçte, en iyi 10 hamleyi değerlendirir. Daha kötü bir hamle gerektiğinde diğer yasal hamleler ayrıca puanlanır. Toplam düşünme hamle başına en çok yaklaşık 2,5 saniyedir. Sonra nitelik sınıfı puana göre çekilir. Seviye yükseldikçe en iyi ve iyi hamlelerin payı artar, hata ve büyük hata azalır. Bunun üstüne birkaç insan alışkanlığı eklenir:
+
+- Açık hamleler çoğu zaman bulunur: az önce alınan taşı geri almak, karşılıksız duran bir taşı almak, kaybetmeyen tek hamle. Bulma olasılığı puanla artar (800'de yaklaşık %48, 1900'de %91). Tek yasal hamle her zaman oynanır.
+- Tek hamlede mat, puanla artan bir olasılıkla görülür (800'de yaklaşık %48, 1900'de %90).
+- Hatalar insanların yaptığı türe yakındır: taşı alınacak yerde bırakmak, rakibin tehdidini ya da basit bir taktiği kaçırmak. Hata ve büyük hata yalnızca kullanıcının bulabileceği net bir cezası varsa oynanır, yoksa hamle dikkatsizliğe ya da iyi bir hamleye döner.
+- Açılıştan sonraki ilk üç hamle daha sakindir. Büyük hatadan hemen sonraki hamlede yeni bir büyük hata olasılığı düşer. Rakip açıkça kazanıyorsa daha dikkatli oynar ve oyunu bitirir, amaçsızca taş gezdirmez, terk etmez.
+
+Ölçülen değerler (tarayıcıdaki motorla aynı Stockfish yapısı; rakip aynı seviyede kendisiyle oynadı; her hamleyi ayrı bir tam güçlü Stockfish, derinlik 12, değerlendirdi; değerlendirmeler ±10 piyonla sınırlı; puan başına 1800 hamle, 7 Aralık 2026 ölçümü `kalibrasyon/c9-*.json`):
+
+| Puan | Hedef ortalama kayıp | Ölçülen ortalama kayıp | En iyi / iyi / dikkatsizlik / hata / büyük hata | 40 hamlede büyük hata (3+ piyon) | 40 hamlede kaydedilen hata | Düşünme (ortanca / en uzun) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 800 | 1,30 | 1,31 | %43 / %5 / %24 / %10 / %19 | 5,4 | 10,2 | 0,1 / 1,3 sn |
+| 1100 | 0,95 | 0,77 | %51 / %7 / %21 / %8 / %13 | 3,0 | 7,4 | 0,1 / 1,0 sn |
+| 1500 | 0,63 | 0,56 | %58 / %8 / %19 / %7 / %8 | 1,9 | 5,4 | 0,1 / 1,0 sn |
+| 1900 | 0,40 | 0,40 | %66 / %18 / %9 / %3 / %3 | 1,1 | 2,2 | 0,1 / 1,0 sn |
+
+Ölçüm gürültüsü büyüktür: aynı ayarla bir önceki turda 1100 için 0,94 ölçüldü. Kendisiyle oynanan maçlarda hamleler birbirine bağlı olduğundan 1800 hamlede bile sapma yaklaşık ±%15'tir. 800 ve 1900 hedefte, 1100 ve 1500 hedefin biraz altında, yani rakip bu seviyelerde biraz güçlü kalabilir.
+
+Kayıplar piyon cinsindendir. 1500 ve 1900 hedefleri aşağıdaki değerlerin arasından çıkarıldı. Sınıf payları oynanan hamlenin sınıfıdır: çekilen sınıfta uygun aday ya da net ceza yoksa hamle daha iyi bir sınıfa döner, bu yüzden hata payı çekilme olasılığından düşüktür. Düşünme süreleri Node'da aynı WASM motorla ölçüldü, tarayıcıda biraz farklı olabilir; ekranda görünen süreyi zaten bekleme ayarı belirler.
+
+Hedefler, çevrimiçi hızlı oyun için kamuya açık kaba ortalama kayıp değerleridir (800 ≈ 1,3, 1100 ≈ 0,95, 1400 ≈ 0,7, 1700 ≈ 0,5, 2000 ≈ 0,35 piyon) ve onlar da tahmindir. Bu model, bu motorla ölçülerek ayarlanmış bir yaklaşıktır, insan maçlarıyla doğrulanmış bir puan değildir. Gerçek maçlardan sonra yeniden ayarlanması gerekir: kullanıcı rakibi rahat yeniyorsa seviyeyi yükselt, sürekli kaybediyorsa düşür.
+
+**`planted` modeli.** Tarayıcıdaki Stockfish 19 Lite, `UCI_Elo` ile 1320–3190 arasını ve `Skill Level` 0–20 ayarını destekler.
 
 - **1320 ve üstü.** `UCI_Elo` puana ayarlanır, derinlik 5–14 arasında puanla artar, hamle başına süre 700 ms ile sınırlanır.
 - **1320 altı.** Motor bu aralığı Elo ile veremediği için `Skill Level` 0–3, derinlik 1–4 ve 400 ms sınır kullanılır. Bu yaklaşık bir zayıflatmadır, gerçek bir 1100 oyuncusunun birebir karşılığı değildir.
@@ -107,7 +137,17 @@ Tarayıcıdaki Stockfish 19 Lite, `UCI_Elo` ile 1320–3190 arasını ve `Skill 
 | 1800–1999 | 8 | 150 | 300 |
 | 2000 ve üstü | 10 | 150 | 300 |
 
-Hata sırası geldiğinde site tam güçte, 10 aday hamleyle arama yapar. Kayıp aralığına düşen en çok dört adayı dener. Bir aday, kullanıcının en iyi cevabı mat ediyorsa ya da değişimler bittikten sonra en az iki piyonluk malzeme kazanıyorsa seçilir. Uygun aday yoksa rakip normal oynar ve bir sonraki hamlesinde yeniden dener, bu yüzden bazı maçlarda hata daha seyrek gelir. Kullanıcı motorun gösterdiği cevabı oynarsa ya da hamlesinden sonra hatanın verdiği avantajın en az yarısını korursa hata **cezalandırıldı** sayılır. Kullanıcının kendi hatası, hamlesinden önceki ve sonraki değerlendirme arasında en az 1,5 piyonluk düşüştür.
+Hata sırası geldiğinde site tam güçte, 10 aday hamleyle arama yapar. Kayıp aralığına düşen en çok dört adayı dener ve net cezası olanı seçer. Uygun aday yoksa rakip normal oynar ve bir sonraki hamlesinde yeniden dener, bu yüzden bazı maçlarda hata daha seyrek gelir.
+
+**Cezalandırma.** Kullanıcı motorun gösterdiği cevabı oynarsa ya da hamlesinden sonra hatanın verdiği avantajın en az yarısını korursa hata **cezalandırıldı** sayılır. Kullanıcının kendi hatası, hamlesinden önceki ve sonraki değerlendirme arasında en az 1,5 piyonluk düşüştür.
+
+### Rakibin temposu
+
+Rakip hamlesini hemen oynamaz. Kullanıcının hamlesi tahtaya düştüğü andan itibaren **rakip bekleme süresi** kadar bekler, sonra taş kareden kareye kayarak gelir. Motorun düşünme süresi beklemeye dahildir: rakip beklemeden önce oynamaz, beklemenin üstüne ayrıca da beklemez. Bekleme sırasında "Rakip düşünüyor…" yazısı ve geri sayım görünür. **Beklemeden oyna** düğmesi hamleyi hazır olur olmaz oynatır. Bu sırada ve taş kayarken tahta hamle kabul etmez, ama sağ tıkla kare işaretleme ve ok çizme çalışır.
+
+Bu tempo bulmacadaki yanlış hamleye verilen cevapta, dersteki rakip adımlarında ve motorla devam bölümünde, analiz maçındaki her motor hamlesinde geçerlidir. Analiz maçının zorunlu açılış hamleleri yaklaşık 1,2 saniye arayla oynanır. Yanlış hamle (ve bulmacada rakibin cevabı) kısa bir süre tahtada kalır, sonra geri kayar. Çözümden sonraki hat adım adım ilerletildiğinde taşlar da kayar.
+
+Bekleme süresi antrenman ekranında **Rakip bekleme süresi** seçimiyle değişir: Yok, 2, 5 (varsayılan) ya da 8 saniye. Yeni değer rakibin bir sonraki hamlesinden itibaren geçerlidir. Bu ayar ve taşların kayma süresi (varsayılan 800 ms, sistemde "hareketi azalt" açıksa en çok 200 ms) yalnızca bu tarayıcıda saklanır (`localStorage`, `chess-coach-settings` anahtarı). Antrenman setinin, sonuç günlüğünün ya da kaydın parçası değildir; asistan bu ayarları yazmaz.
 
 ## Sonuç günlüğü · `sonuclar.jsonl`
 
@@ -145,7 +185,7 @@ Zorunlu `text` (en çok 2000 karakter) ve `reason`, isteğe bağlı `fen`. `reas
 
 ### `game` · analiz maçı özeti
 
-Zorunlu `color`, `outcome` (`win`, `loss`, `draw`, `abandoned`) ve `moves` (UCI listesi). İsteğe bağlı `rating`, `startFen`, `planted` (rakibin bilerek yaptığı hatalar: `{ "ply", "move", "loss", "punished" }`) ve `userMistakes` (kullanıcının hataları: `{ "ply", "played", "best", "loss" }`).
+Zorunlu `color`, `outcome` (`win`, `loss`, `draw`, `abandoned`) ve `moves` (UCI listesi). İsteğe bağlı `rating`, `opponent` (maçta kullanılan rakip modeli: `human` ya da `planted`, başka değer reddedilir; bu alandan önceki kayıtlarda yoktur ve o maçlar `planted` modeliyle oynanmıştır), `startFen`, `planted` (rakibin net cezası olan hataları: `planted` modelde bilerek kurulanlar, `human` modelde en az 1,5 piyon kaybettirenler; `{ "ply", "move", "loss", "punished" }`) ve `userMistakes` (kullanıcının hataları: `{ "ply", "played", "best", "loss" }`).
 
 ## Sohbet
 
