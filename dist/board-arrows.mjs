@@ -192,6 +192,31 @@ export function mountBoardArrows(board) {
     paint();
   });
   board.addEventListener("coach:engine-arrow", paint);
+  // Right drag draws an arrow without switching on a drawing mode.
+  let rightDrag;
+  board.addEventListener("contextmenu", (event) => { if (position) event.preventDefault(); });
+  board.addEventListener("pointerdown", (event) => {
+    if (event.button !== 2 || !position) return;
+    const square = squareFromEvent(event);
+    if (!square) return;
+    event.preventDefault();
+    rightDrag = { id: event.pointerId, square };
+    board.setPointerCapture(event.pointerId);
+  });
+  board.addEventListener("pointerup", (event) => {
+    if (rightDrag?.id !== event.pointerId) return;
+    const from = rightDrag.square;
+    rightDrag = undefined;
+    const to = squareFromEvent(event);
+    if (!to || to === from) return;
+    const arrows = annotations();
+    const knight = isKnight(from, to);
+    const index = arrows.findIndex((arrow) => arrow.from === from && arrow.to === to);
+    if (index >= 0) arrows.splice(index, 1);
+    else arrows.push({ from, to, knight });
+    status.textContent = index >= 0 ? `${from} → ${to} oku kaldırıldı.` : `${from} → ${to} oku çizildi.`;
+    paint();
+  });
   board.addEventListener("pointerdown", (event) => {
     if (!mode || !position || event.button !== 0 || pointer) return;
     const square = squareFromEvent(event);

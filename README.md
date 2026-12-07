@@ -25,7 +25,11 @@ Chess.com maçlarını bir yapay zekâ asistanıyla analiz edip kendi tarayıcı
 
 3. Tarayıcıdan [Chess Coach AI](http://127.0.0.1:8765) adresini aç. Kurmaca demo maçlarından birini seçebilir veya kendi JSON raporunu yükleyebilirsin.
 
-**Çalışma planı → Hatalarından bulmaca** kaybettiğin maçlardan pozisyon seçer. Arşivde ve bulmacalarda **Düz ok** ve **At oku** ile aday hamleleri işaretleyebilirsin. Stockfish 19 Lite tek iş parçacığıyla cihazında çalışır. Motorun yaklaşık 1,9 MB’lık dosyaları ilk analiz isteğinde yüklenir.
+**Bulmaca** sekmesi kaybettiğin maçlardaki hata konumlarını oynanabilir tahtada açar: hamleyi tıklayarak veya sürükleyerek yaparsın, sağ tık kareyi işaretler, sağ tıkla sürükleme ok çizer. Yanlış hamlede rakibin en güçlü cevabı tahtada oynanır. Çözümden sonra motorun adayları, senin hamlen ve maçta oynadığın hamle değerlendirme farkıyla karşılaştırılır. **Çalışma planı** yerel [`coach.json`](docs/kocluk-dosyasi.md) dosyasından hedefi, dönemleri ve görevli haftalık planı gösterir. Stockfish 19 Lite tek iş parçacığıyla cihazında çalışır. Motorun yaklaşık 1,9 MB’lık dosyaları ilk analiz isteğinde yüklenir.
+
+## Chess ile devam et
+
+Kurulumdan sonra asistanda yalnızca **Chess** yaz (Claude Code’da `/chess`). Asistan [başlangıç notunu](docs/chess-baslangic.md) izler: ilk seansta kayıt konumunu seçtirir, ikinci seansta dört grup profil sorusuyla planı hazırlar, sonraki seanslarda kaldığın yerden devam eder. Plan ve ilerleme [koçluk dosyasında](docs/kocluk-dosyasi.md) tutulur, `scripts/coach-file.py` ile denetlenir.
 
 ## Asistana verilecek prompt
 

@@ -21,6 +21,7 @@
       <nav aria-label="Ana menü">
         <a href="#genel" data-tab="genel">Genel bakış</a>
         <a href="#maclar" data-tab="maclar">Maç arşivi</a>
+        <a href="#bulmaca" data-tab="bulmaca">Bulmaca</a>
         <a href="#plan" data-tab="plan">Çalışma planı</a>
       </nav>
       <a class="avatar" id="profile-link" aria-label="Chess.com profili" target="_blank" rel="noopener" hidden></a>
@@ -80,8 +81,8 @@
             <div class="chart-labels"><span id="chart-start"></span><span id="chart-end"></span></div>
           </div>
           <div class="card action-card">
-            <span class="section-label">7 gün · Günde 20 dakika</span><h3>Taş güvenliği çalış</h3>
-            <p>Rakibin şah çekişlerini, alışlarını ve tehditlerini kontrol etmeyi kendi maçlarında çalış.</p>
+            <span class="section-label" id="action-meta">7 gün · Günde 20 dakika</span><h3 id="action-title">Taş güvenliği çalış</h3>
+            <p id="action-text">Rakibin şah çekişlerini, alışlarını ve tehditlerini kontrol etmeyi kendi maçlarında çalış.</p>
             <a class="primary" href="#plan">Çalışma planını aç</a>
           </div>
         </div>
@@ -92,7 +93,7 @@
           <div class="card archive-list-card">
             <div class="list-head"><h2>Maçlar</h2><label class="visually-hidden" for="result-filter">Sonuca göre filtrele</label><select id="result-filter"><option value="all">Tüm sonuçlar</option><option value="win">Galibiyet</option><option value="loss">Mağlubiyet</option><option value="draw">Beraberlik</option></select></div>
             <div id="game-list" class="game-list" aria-label="Maç listesi"></div>
-            <a class="text-link archive-practice" href="#hatalar">Hatalarımdan bulmaca çöz</a>
+            <a class="text-link archive-practice" href="#bulmaca">Hatalarımdan bulmaca çöz</a>
           </div>
           <div class="card board-card archive-board">
             <div class="board-hd"><div><strong id="archive-match"></strong><small id="archive-meta"></small></div><button id="archive-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
@@ -117,12 +118,35 @@
         </div>
       </section>
       <section id="plan" data-view hidden>
-        <div class="page-hero"><h1>Çalışma planı</h1><p>Bir hafta boyunca, günde 20 dakika.</p></div>
+        <div class="page-hero"><h1>Çalışma planı</h1><p id="plan-hero-text">Bir hafta boyunca, günde 20 dakika.</p></div>
+        <section id="coach-profile" class="coach-profile" aria-label="Kişisel koçluk planı" hidden>
+          <div class="card coach-goal">
+            <span class="section-label">Hedef</span>
+            <h2 id="coach-goal-title"></h2>
+            <p id="coach-goal-text"></p>
+            <dl id="coach-facts" class="coach-facts"></dl>
+            <p id="coach-estimate" class="coach-estimate"></p>
+          </div>
+          <div class="card coach-periods">
+            <span class="section-label">Dönemler</span>
+            <ol id="coach-period-list" class="period-list"></ol>
+            <p id="coach-next" class="coach-next"></p>
+          </div>
+        </section>
         <div class="plan-grid">
           <div class="card plan-card">
             <div class="list-head"><h2>Haftalık plan</h2><span id="plan-count" aria-live="polite"></span></div>
             <div class="progress-track" aria-hidden="true"><span id="plan-progress"></span></div>
             <div id="plan-days"></div>
+            <div class="plan-actions">
+              <button class="text-link" id="export-progress" type="button">İlerlemeyi dışa aktar</button>
+              <span id="plan-source" class="plan-source"></span>
+            </div>
+            <p id="export-note" class="refresh-note" role="status"></p>
+            <details id="coach-log-box" class="coach-log" hidden>
+              <summary>Plan geçmişi ve notlar</summary>
+              <ol id="coach-log"></ol>
+            </details>
           </div>
           <div class="card practice-card">
             <span class="section-label">Kendi maçlarından</span><h2>Tahta alıştırması</h2>
@@ -133,38 +157,58 @@
           </div>
         </div>
         <p id="puzzle-summary" class="plan-note"></p>
-        <section id="mistake-practice" class="card practice-card mistake-practice" aria-labelledby="mistake-practice-title">
-          <span class="section-label">Kendi maçlarından</span>
-          <h2 id="mistake-practice-title">Hatalarından bulmaca</h2>
-          <div class="mistake-practice-head">
-            <p data-puzzle-context>Kaybettiğin maçlardan rastgele bir pozisyon seç.</p>
-            <button type="button" class="small-btn" data-puzzle-next>Rastgele bulmaca</button>
+      </section>
+      <section id="bulmaca" data-view hidden>
+        <div class="page-hero"><h1>Hatalarından bulmaca</h1><p>Kaybettiğin maçlardaki kritik konumlar. Hamleni tahtada yap: tıkla ya da sürükle.</p></div>
+        <section id="mistake-practice" class="puzzle-grid" aria-labelledby="mistake-practice-title">
+          <p class="card puzzle-empty" data-puzzle-empty hidden></p>
+          <div class="card board-card puzzle-board-card" data-puzzle-content hidden>
+            <div class="board-hd"><div><strong data-puzzle-turn></strong><small data-puzzle-context></small></div><button class="small-btn" type="button" data-puzzle-flip>Tahtayı çevir</button></div>
+            <div class="board-wrap puzzle-wrap">
+              <div class="board puzzle-board" data-puzzle-board role="img" tabindex="0"></div>
+              <div class="puzzle-promotion" data-puzzle-promotion role="group" aria-label="Terfi taşı seç" hidden></div>
+            </div>
+            <div class="board-controls puzzle-steps">
+              <button class="small-btn" type="button" data-puzzle-start aria-label="Başa dön">«</button>
+              <button class="small-btn" type="button" data-puzzle-back aria-label="Önceki hamle">‹</button>
+              <span data-puzzle-step aria-live="polite"></span>
+              <button class="small-btn" type="button" data-puzzle-forward aria-label="Sonraki hamle">›</button>
+              <button class="small-btn" type="button" data-puzzle-end aria-label="Sona git">»</button>
+            </div>
+            <div class="puzzle-legend">
+              <span><i class="key-user"></i>Senin işaretlerin</span><span><i class="key-best"></i>Motor önerisi</span><span><i class="key-reply"></i>Rakibin cevabı</span><span><i class="key-alt"></i>Alternatif</span>
+              <button class="text-link" type="button" data-puzzle-clear>İşaretleri temizle</button>
+            </div>
+            <p class="puzzle-help">Sol tık ya da sürükle: hamle. Sağ tık: kare işareti. Sağ tıkla sürükle: ok. Ok tuşları: devam yolunda gezin.</p>
           </div>
-          <div data-puzzle-content hidden>
-            <div class="board-wrap"><div class="board" data-puzzle-board role="img"></div></div>
-            <form data-puzzle-form>
-              <label for="mistake-puzzle-move">Hamlen</label>
-              <div class="mistake-practice-form">
-                <input id="mistake-puzzle-move" data-puzzle-move type="text" maxlength="14" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Nf3 veya g1f3">
-                <button class="primary" data-puzzle-check type="submit">Hamleyi kontrol et</button>
-              </div>
-              <label data-puzzle-promotion-box hidden>Terfi taşı
-                <select data-puzzle-promotion>
-                  <option value="">Taş seç</option><option value="q">Vezir</option><option value="r">Kale</option>
-                  <option value="b">Fil</option><option value="n">At</option>
-                </select>
-              </label>
-            </form>
+          <div class="card practice-card puzzle-side" data-puzzle-content-side>
+            <span class="section-label">Kendi maçlarından</span>
+            <h2 id="mistake-practice-title" data-puzzle-title>Bulmaca hazırlanıyor</h2>
+            <p data-puzzle-desc></p>
+            <p class="puzzle-status" role="status" aria-live="polite" data-puzzle-status></p>
             <div class="practice-controls">
-              <button class="small-btn" type="button" data-puzzle-reveal aria-controls="mistake-puzzle-answer" aria-expanded="false">Çözümü göster</button>
+              <button class="small-btn" type="button" data-puzzle-hint>İpucu</button>
+              <button class="small-btn" type="button" data-puzzle-reveal>Çözümü göster</button>
+              <button class="small-btn" type="button" data-puzzle-retry hidden>Geri al, tekrar dene</button>
               <button class="small-btn" type="button" data-puzzle-cancel hidden>Analizi durdur</button>
+              <button class="primary" type="button" data-puzzle-next>Sonraki bulmaca</button>
             </div>
-            <div id="mistake-puzzle-answer" class="solution" data-puzzle-answer hidden>
-              <strong data-puzzle-line></strong>
-              <span data-puzzle-original></span>
-            </div>
+            <details class="puzzle-typed">
+              <summary>Hamleyi yazarak gir</summary>
+              <form data-puzzle-form class="mistake-practice-form">
+                <label class="visually-hidden" for="mistake-puzzle-move">Hamlen</label>
+                <input id="mistake-puzzle-move" data-puzzle-move type="text" maxlength="14" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Nf3 veya g1f3">
+                <button class="small-btn" data-puzzle-check type="submit">Kontrol et</button>
+              </form>
+            </details>
+            <section class="puzzle-analysis" data-puzzle-analysis hidden aria-label="Motorun gerekçesi">
+              <h3>Motorun gerekçesi</h3>
+              <p class="puzzle-compare" data-puzzle-compare></p>
+              <ol class="puzzle-lines" data-puzzle-lines></ol>
+              <p class="puzzle-note">Değerlendirmeler senin açından, piyon biriminde. Açıklamalar yalnızca motorun verdiği ve tahtada yasal olarak oynatılan hamlelerden çıkarılır.</p>
+            </section>
+            <p class="puzzle-progress" data-puzzle-score></p>
           </div>
-          <p class="mistake-practice-status" role="status" aria-live="polite" data-puzzle-status></p>
         </section>
       </section>
     </div>

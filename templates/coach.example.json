@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "username": "OrnekOyuncu",
+  "updatedAt": "2026-12-07",
+  "profile": {
+    "history": "Kurmaca örnek. Okulda başladı, iki yıldır haftada birkaç kez çevrim içi oynuyor. Kulüp veya turnuva deneyimi yok.",
+    "goal": "Rapid'de 1500'e çıkmak ve arkadaşlarla daha keyifli oynamak",
+    "priority": "keyif",
+    "timeControl": "rapid",
+    "targetRating": 1500,
+    "ratings": [
+      { "date": "2026-12-07", "timeControl": "rapid", "rating": 1180, "source": "chess.com-api" }
+    ],
+    "budget": { "daysPerWeek": 5, "minutesPerDay": 40, "notes": "Hafta içi akşamları" },
+    "resources": [
+      { "type": "tahta", "name": "Fiziksel tahta", "use": "Kritik pozisyonu kurup oynamak" },
+      { "type": "kitap", "name": "Taktik kitabı (örnek)", "use": "Her gün bir bölümden alıştırma" }
+    ],
+    "storage": { "location": "Seçilen yerel klasör", "permissions": ["coach.json", "raporlar"] }
+  },
+  "estimate": {
+    "text": "Mevcut tempoda hedefe ulaşma süresi koşullu tahmin, ilk ölçümden sonra yeniden değerlendirilecek.",
+    "range": "5–9 ay",
+    "basis": "Hedef farkı 320 puan, haftada 200 dakika, kısa örneklem",
+    "updatedAt": "2026-12-07"
+  },
+  "periods": [
+    {
+      "id": "p1",
+      "title": "Temel taktik ve kişisel hata temaları",
+      "start": "2026-12-08",
+      "end": "2027-02-01",
+      "goal": "Savunmasız taş ve rakibin şah/alış kontrolü temalarını oturtmak",
+      "exitCriteria": ["Tema bulmacalarında %70 doğru", "Son 15 maçta süre varken ağır hata sayısı yarıya insin"],
+      "themes": ["savunmasız taşlar", "rakibin en güçlü cevabı"],
+      "status": "active"
+    },
+    {
+      "id": "p2",
+      "title": "Plan seçimi ve profesyonel maçlardan hamle tahmini",
+      "start": "2027-02-02",
+      "end": "2027-04-01",
+      "goal": "Kritik anlarda plan seçmek",
+      "exitCriteria": ["Hamle tahmini çalışmasında kritik anların yarısında doğru plan"],
+      "themes": ["plan seçimi"],
+      "status": "planned"
+    }
+  ],
+  "week": {
+    "start": "2026-12-08",
+    "focus": { "title": "Rakibin cevabını kontrol et", "summary": "Son maçlarda üstünken rakibin şah ve alışları gözden kaçtı." },
+    "days": [
+      { "title": "Savunmasız taşlar", "minutes": 40, "goal": "Boşta kalan taşı görmek", "resource": "Taktik kitabı, 1. bölüm", "tasks": ["15 dk kitaptan 10 alıştırma", "15 dk Bulmaca sekmesinde 3 konum", "10 dk bir konumu fiziksel tahtada kur ve oyna"] },
+      { "title": "Rakibin en güçlü cevabı", "minutes": 40, "goal": "Hamleden önce şah, alış, tehdit taraması", "resource": null, "tasks": ["20 dk Bulmaca sekmesi", "20 dk son kaybı motor kapalı incele"] },
+      { "title": "Maç günü", "minutes": 40, "goal": "Kontrolü maça taşımak", "resource": null, "tasks": ["Bir 10+0 maç oyna", "Maçtan sonra 2 kritik anı not et"] },
+      { "title": "Kitap ve tahta", "minutes": 40, "goal": "Hesaplama", "resource": "Taktik kitabı, 2. bölüm", "tasks": ["20 dk kitap alıştırması fiziksel tahtada", "20 dk Bulmaca sekmesi"] },
+      { "title": "Haftayı gözden geçir", "minutes": 40, "goal": "Tekrar eden hatayı ölçmek", "resource": null, "tasks": ["İlerlemeyi dışa aktar ve asistana ver", "Gelecek hafta için bir tema seç"] }
+    ]
+  },
+  "themes": [
+    { "name": "savunmasız taşlar", "attempted": 0, "solved": 0, "gameRepeats": 3, "lastSeen": "2026-12-01" }
+  ],
+  "log": [
+    { "date": "2026-12-07", "type": "plan", "text": "İlk plan oluşturuldu.", "reason": "Profil soruları yanıtlandı, haftada 200 dakika onaylandı." },
+    { "date": "2026-12-07", "type": "rating", "text": "Rapid 1180 (Chess.com API)." }
+  ],
+  "nextStep": "1. günün görevleriyle başla. Hafta sonunda ilerlemeyi dışa aktar."
+}

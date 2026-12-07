@@ -1,5 +1,7 @@
 # Local analysis snapshots, caches and credentials
 /dist/data.json
+/dist/coach.json
+/coach.json
 /rapor.json
 /reports/
 /.data/

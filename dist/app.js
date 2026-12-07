@@ -30,6 +30,8 @@ let archiveStep = 0;
 let archiveFlip = false;
 let pendingArchive = null;
 let planDone = [];
+let coach = null;
+let coachSource = "";
 
 function element(tag, className, content) {
   const el = document.createElement(tag);
@@ -76,9 +78,7 @@ function setSnapshot(snapshot) {
     seen.add(game.id);
   }
   data = { ...snapshot, games: [...snapshot.games].sort((a, b) => b.date.localeCompare(a.date)) };
-  dailyPlan = Array.isArray(data.plan) && data.plan.length === 7
-    && data.plan.every((day) => typeof day?.title === "string" && typeof day?.details === "string")
-    ? data.plan.map((day) => [day.title, day.details]) : basePlan;
+  if (coach?.username && coach.username.toLowerCase() !== data.username.toLowerCase()) coach = null;
   features = (Array.isArray(data.featured) ? data.featured : []).flatMap((feature) => {
     const game = data.games.find((item) => item.id === feature?.gameId);
     if (!game || !Number.isInteger(feature.ply) || feature.ply <= 0 || feature.ply >= game.frames.length
@@ -95,14 +95,161 @@ function setSnapshot(snapshot) {
   archiveFlip = data.games[0].color === "black";
   pendingArchive = null;
   $("result-filter").value = "all";
+  choosePlan();
+}
+
+// ---------- study plan: coach.json first, then the report's plan, then the built-in week ----------
+const cleanText = (value, max = 600) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+
+function readCoach(raw) {
+  if (!raw || raw.schema !== 1 || !Array.isArray(raw.week?.days) || !raw.week.days.length || raw.week.days.length > 7) {
+    throw new Error("Koçluk dosyası geçersiz. schema 1 ve 1–7 günlük week.days gerekli.");
+  }
+  const days = raw.week.days.map((day, index) => {
+    if (!cleanText(day?.title)) throw new Error("Koçluk dosyasında " + (index + 1) + ". günün başlığı eksik.");
+    return {
+      title: cleanText(day.title, 120),
+      details: cleanText(day.goal) || "",
+      minutes: Number.isInteger(day.minutes) && day.minutes > 0 && day.minutes <= 600 ? day.minutes : null,
+      resource: cleanText(day.resource, 200),
+      tasks: Array.isArray(day.tasks) ? day.tasks.map((task) => cleanText(task, 300)).filter(Boolean).slice(0, 12) : [],
+    };
+  });
+  return { ...raw, week: { ...raw.week, start: validDate(raw.week.start) ? raw.week.start : null, days } };
+}
+
+function choosePlan() {
+  if (coach) dailyPlan = coach.week.days;
+  else if (Array.isArray(data.plan) && data.plan.length === 7
+    && data.plan.every((day) => typeof day?.title === "string" && typeof day?.details === "string")) {
+    dailyPlan = data.plan.map((day) => ({ title: day.title, details: day.details, minutes: null, resource: null, tasks: [] }));
+  } else dailyPlan = basePlan.map(([title, details]) => ({ title, details, minutes: 20, resource: null, tasks: [] }));
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey()) || "[]");
-    planDone = Array.isArray(saved) ? saved.filter((i) => Number.isInteger(i) && i >= 0 && i < dailyPlan.length) : [];
+    // Older versions stored day numbers; tasks are stored as "day.task".
+    planDone = Array.isArray(saved) ? saved.map(String).filter((key) => /^\d+(?:\.\d+)?$/.test(key)) : [];
   } catch { planDone = []; }
 }
 
 function storageKey() {
-  return "chess-coach-plan:" + data.username.toLowerCase();
+  return "chess-coach-plan:" + data.username.toLowerCase() + (coach?.week.start ? ":" + coach.week.start : "");
+}
+
+function dayDone(day, index) {
+  return day.tasks.length ? day.tasks.every((_, task) => planDone.includes(index + "." + task)) : planDone.includes(String(index));
+}
+
+function applyCoach(raw, source) {
+  const parsed = readCoach(raw);
+  if (data && cleanText(parsed.username) && parsed.username.toLowerCase() !== data.username.toLowerCase()) {
+    throw new Error("Koçluk dosyası " + parsed.username + " kullanıcısına ait, açık rapor " + data.username + ".");
+  }
+  coach = parsed;
+  coachSource = source;
+  if (!data) return;
+  choosePlan();
+  renderCoachAction();
+  if (activeTab() === "plan") renderPlan();
+}
+
+async function loadCoach() {
+  try {
+    const response = await fetch("coach.json", { cache: "no-store" });
+    if (!response.ok) return;
+    applyCoach(await response.json(), "Yerel coach.json");
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && !(error instanceof TypeError)) $("export-note").textContent = error.message;
+  }
+}
+
+function weekMinutes() {
+  const known = dailyPlan.filter((day) => day.minutes);
+  return known.length === dailyPlan.length ? known.reduce((sum, day) => sum + day.minutes, 0) : null;
+}
+
+function renderCoachAction() {
+  const total = weekMinutes();
+  const focus = coach?.week.focus;
+  $("action-meta").textContent = dailyPlan.length + " gün · " + (coach ? (total ? "Haftada " + total + " dakika" : "Kişisel plan") : "Günde 20 dakika");
+  $("action-title").textContent = cleanText(focus?.title, 120) || cleanText(data.focus?.title, 120) || "Taş güvenliği çalış";
+  $("action-text").textContent = cleanText(focus?.summary) || "Rakibin şah çekişlerini, alışlarını ve tehditlerini kontrol etmeyi kendi maçlarında çalış.";
+}
+
+function renderCoachProfile() {
+  $("coach-profile").hidden = !coach;
+  $("coach-log-box").hidden = !coach?.log?.length;
+  $("plan-source").textContent = coach ? coachSource : (Array.isArray(data.plan) ? "Rapordaki plan" : "Yerleşik plan");
+  const total = weekMinutes();
+  $("plan-hero-text").textContent = coach
+    ? (coach.week.start ? dateLabel(coach.week.start) + " haftası · " : "") + dailyPlan.length + " gün" + (total ? ", toplam " + total + " dakika." : ".")
+    : "Bir hafta boyunca, günde 20 dakika.";
+  if (!coach) return;
+  const profile = coach.profile || {};
+  $("coach-goal-title").textContent = cleanText(profile.goal, 160) || "Kişisel hedef";
+  $("coach-goal-text").textContent = cleanText(profile.history) || "";
+  const ratings = (Array.isArray(profile.ratings) ? profile.ratings : [])
+    .filter((item) => Number.isInteger(item?.rating) && validDate(item.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const last = ratings.at(-1);
+  const budget = profile.budget || {};
+  const facts = [
+    ["Şu anki puan", last ? last.rating + " · " + (cleanText(last.timeControl, 30) || "") + " · " + dateLabel(last.date, true) : null],
+    ["Hedef", Number.isInteger(profile.targetRating) ? profile.targetRating + " · " + (cleanText(profile.timeControl, 30) || "") : null],
+    ["Zaman bütçesi", Number.isInteger(budget.daysPerWeek) && Number.isInteger(budget.minutesPerDay)
+      ? "Haftada " + budget.daysPerWeek + " gün × " + budget.minutesPerDay + " dk" + (cleanText(budget.notes, 120) ? " · " + budget.notes : "") : null],
+    ["Kaynaklar", Array.isArray(profile.resources) && profile.resources.length
+      ? profile.resources.map((item) => cleanText(item?.name, 80)).filter(Boolean).join(", ") : null],
+  ].filter(([, value]) => value);
+  $("coach-facts").replaceChildren(...facts.flatMap(([name, value]) => [element("dt", "", name), element("dd", "", value)]));
+  const estimate = coach.estimate;
+  $("coach-estimate").textContent = cleanText(estimate?.text)
+    ? "Tahmin: " + estimate.text + (cleanText(estimate.range, 60) ? " (" + estimate.range + ")" : "") : "";
+  const today = new Date().toISOString().slice(0, 10);
+  const periods = Array.isArray(coach.periods) ? coach.periods.filter((item) => cleanText(item?.title)) : [];
+  $("coach-period-list").replaceChildren(...periods.map((period) => {
+    const current = period.status === "active" || (validDate(period.start) && validDate(period.end) && period.start <= today && today <= period.end);
+    const item = element("li", "period" + (current ? " current" : "") + (period.status === "done" ? " done" : ""));
+    const range = validDate(period.start) ? dateLabel(period.start, true) + (validDate(period.end) ? " – " + dateLabel(period.end, true) : "") : "";
+    item.append(element("strong", "", period.title), element("small", "", [range, current ? "Şu anki dönem" : period.status === "done" ? "Tamamlandı" : ""].filter(Boolean).join(" · ")));
+    if (cleanText(period.goal)) item.append(element("p", "", period.goal));
+    const criteria = Array.isArray(period.exitCriteria) ? period.exitCriteria.map((c) => cleanText(c, 200)).filter(Boolean) : [];
+    if (criteria.length) item.append(element("p", "period-exit", "Geçiş ölçütü: " + criteria.join("; ")));
+    return item;
+  }));
+  $("coach-next").textContent = cleanText(coach.nextStep) ? "Sıradaki adım: " + coach.nextStep : "";
+  const log = (Array.isArray(coach.log) ? coach.log : []).filter((entry) => validDate(entry?.date) && cleanText(entry.text))
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+  $("coach-log").replaceChildren(...log.map((entry) => {
+    const item = element("li");
+    item.append(element("small", "", dateLabel(entry.date, true) + (cleanText(entry.type, 20) ? " · " + entry.type : "")), element("span", "", entry.text));
+    if (cleanText(entry.reason)) item.append(element("small", "", "Gerekçe: " + entry.reason));
+    return item;
+  }));
+}
+
+function exportProgress() {
+  let puzzles = {};
+  try { puzzles = JSON.parse(localStorage.getItem("chess-coach-puzzles:" + data.username.toLowerCase()) || "{}"); } catch { /* none */ }
+  const report = {
+    schema: 1,
+    kind: "chess-coach-progress",
+    username: data.username,
+    exportedAt: new Date().toISOString(),
+    weekStart: coach?.week.start || null,
+    days: dailyPlan.map((day, index) => ({
+      title: day.title,
+      done: dayDone(day, index),
+      tasks: day.tasks.map((task, number) => ({ text: task, done: planDone.includes(index + "." + number) })),
+    })),
+    puzzles,
+  };
+  const link = element("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+  link.download = "satranc-ilerleme-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  $("export-note").textContent = "İlerleme dosyası indirildi. Asistana vererek coach.json içindeki kayda eklemesini isteyebilirsin.";
 }
 
 function formatPly(ply, san) {
@@ -195,6 +342,7 @@ function renderOverview() {
   $("focus-summary").textContent = typeof data.focus?.summary === "string" ? data.focus.summary : showConversion && reached
     ? "Analiz, belirgin üstünlük yakaladığın " + reached + " maçın " + notWon + "’unda galibiyet gelmediğini gösteriyor."
     : "Aşağıdaki pozisyonlarda hamle yapmadan önce rakibin cevabını hesapla.";
+  renderCoachAction();
   renderFeatureOptions();
   renderFeature();
   drawRating();
@@ -398,24 +546,51 @@ function renderArchivePosition() {
 }
 
 function renderPlanProgress() {
-  $("plan-count").textContent = new Set(planDone).size + " / " + dailyPlan.length + " gün";
-  $("plan-progress").style.width = (new Set(planDone).size / dailyPlan.length * 100) + "%";
+  const done = dailyPlan.filter(dayDone).length;
+  $("plan-count").textContent = done + " / " + dailyPlan.length + " gün";
+  $("plan-progress").style.width = (done / dailyPlan.length * 100) + "%";
+}
+
+function planCheck(key, label) {
+  const check = element("input");
+  check.type = "checkbox";
+  check.checked = planDone.includes(key);
+  if (label) check.setAttribute("aria-label", label);
+  check.addEventListener("change", () => {
+    planDone = check.checked ? [...new Set([...planDone, key])] : planDone.filter((value) => value !== key);
+    try { localStorage.setItem(storageKey(), JSON.stringify(planDone)); } catch { /* The checklist still works for this session. */ }
+    renderPlanProgress();
+  });
+  return check;
 }
 
 function renderPlan() {
-  const days = dailyPlan.map(([title, hint], index) => {
-    const row = element("label", "day");
-    const check = element("input");
-    check.type = "checkbox";
-    check.checked = planDone.includes(index);
-    check.addEventListener("change", () => {
-      planDone = check.checked ? [...planDone, index] : planDone.filter((value) => value !== index);
-      try { localStorage.setItem(storageKey(), JSON.stringify(planDone)); } catch { /* The checklist still works for this session. */ }
-      renderPlanProgress();
+  renderCoachProfile();
+  const days = dailyPlan.map((day, index) => {
+    const heading = (index + 1) + ". gün · " + day.title + (day.minutes ? " · " + day.minutes + " dk" : "");
+    if (!day.tasks.length) {
+      const row = element("label", "day");
+      const note = element("span");
+      note.append(element("strong", "", heading), element("small", "", day.details));
+      if (day.resource) note.append(element("small", "day-resource", "Kaynak: " + day.resource));
+      row.append(planCheck(String(index)), note);
+      return row;
+    }
+    const row = element("div", "day day-tasks");
+    const note = element("div");
+    note.append(element("strong", "", heading));
+    if (day.details) note.append(element("small", "", "Amaç: " + day.details));
+    if (day.resource) note.append(element("small", "day-resource", "Kaynak: " + day.resource));
+    const list = element("ul", "task-list");
+    day.tasks.forEach((task, number) => {
+      const item = element("li");
+      const label = element("label");
+      label.append(planCheck(index + "." + number), element("span", "", task));
+      item.append(label);
+      list.append(item);
     });
-    const note = element("span");
-    note.append(element("strong", "", (index + 1) + ". gün · " + title), element("small", "", hint));
-    row.append(check, note);
+    note.append(list);
+    row.append(element("span", "day-index", String(index + 1)), note);
     return row;
   });
   $("plan-days").replaceChildren(...days);
@@ -447,8 +622,8 @@ function renderPractice(revealed = false) {
 
 function activeTab() {
   const hash = location.hash.slice(1);
-  if (hash === "hatalar") return "plan";
-  return ["genel", "maclar", "plan"].includes(hash) ? hash : "genel";
+  if (hash === "hatalar") return "bulmaca";
+  return ["genel", "maclar", "bulmaca", "plan"].includes(hash) ? hash : "genel";
 }
 
 function showTab(scroll = false) {
@@ -467,10 +642,9 @@ function showTab(scroll = false) {
       enterGame(feature.game, feature.ply - 1);
     } else renderArchive();
   } else if (tab === "plan") renderPlan();
-  else drawRating();
+  else if (tab === "genel") drawRating();
   window.dispatchEvent(new CustomEvent("coach:view", { detail: tab }));
-  if (location.hash === "#hatalar") $("mistake-practice").scrollIntoView?.({ block: "start" });
-  else if (scroll) window.scrollTo(0, 0);
+  if (scroll) window.scrollTo(0, 0);
 }
 
 function prepare(snapshot) {
@@ -525,6 +699,7 @@ async function refreshReport(quiet = false) {
     if (!sameReport(data, snapshot)) {
       prepare(snapshot);
       selectedFile = false;
+      await loadCoach();
       if (!quiet) feedback.textContent = "Yeni rapor açıldı.";
     } else if (!quiet) feedback.textContent = "Açık olan rapor zaten güncel.";
   } catch {
@@ -553,16 +728,23 @@ $("copy-summary").addEventListener("click", async () => {
 });
 
 $("refresh-report").addEventListener("click", () => refreshReport());
+$("export-progress").addEventListener("click", () => { if (data) exportProgress(); });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshReport(true);
 });
 $("report-upload").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  selectedFile = true;
   try {
-    prepare(JSON.parse(await file.text()));
-    $("upload-message").textContent = "Rapor bu tarayıcıda açıldı.";
+    const parsed = JSON.parse(await file.text());
+    if (parsed?.schema === 1 && parsed.week) {
+      applyCoach(parsed, "Yüklenen " + file.name);
+      $("upload-message").textContent = "Koçluk planı bu tarayıcıda açıldı.";
+    } else {
+      selectedFile = true;
+      prepare(parsed);
+      $("upload-message").textContent = "Rapor bu tarayıcıda açıldı.";
+    }
   } catch (error) {
     $("upload-message").textContent = error instanceof SyntaxError ? "Dosya geçerli JSON değil." : error.message;
   } finally {
@@ -587,6 +769,7 @@ async function start() {
       const snapshot = await response.json();
       if (selectedFile) return;
       prepare(snapshot);
+      await loadCoach();
       return;
     } catch { /* Try the optional demo if no personal snapshot can be read. */ }
   }

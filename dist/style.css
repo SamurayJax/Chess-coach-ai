@@ -223,3 +223,35 @@ select{padding:6px 7px;border:1px solid #3c4b45;border-radius:7px;background:#20
 @media(max-width:550px){.section-actions{flex-direction:column;align-items:flex-end;gap:3px}.section-actions .text-link{font-size:.77rem}}
 
 #hero-time{display:inline-flex;align-items:center;gap:8px}
+/* Personal coaching plan (coach.json) */
+.coach-profile{display:grid;grid-template-columns:1fr 1.1fr;gap:17px;margin-bottom:17px}
+.coach-profile[hidden]{display:none}
+.coach-goal,.coach-periods{padding:18px}
+.coach-goal h2{font-size:1.2rem;margin-top:3px}
+.coach-goal>p{color:var(--muted);font-size:.88rem;margin:6px 0 0}
+.coach-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0 0;font-size:.86rem}
+.coach-facts dt{color:var(--muted)}
+.coach-facts dd{margin:0;font-weight:600}
+.coach-estimate,.coach-next{font-size:.84rem;color:#dce8dc;margin:12px 0 0}
+.coach-estimate:empty,.coach-next:empty{display:none}
+.period-list{list-style:none;padding:0;margin:9px 0 0;display:grid;gap:8px}
+.period{border:1px solid var(--line);border-left:4px solid #3c4b45;border-radius:8px;padding:8px 10px;background:#182222}
+.period.current{border-left-color:var(--accent);background:#1c2b27}
+.period.done{opacity:.7}
+.period strong,.period small{display:block}
+.period small{color:var(--muted);font-size:.76rem}
+.period p{margin:4px 0 0;font-size:.83rem;color:#cfdad3}
+.period .period-exit{color:var(--muted);font-size:.78rem}
+.day-tasks{cursor:default}
+.day-index{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#253430;color:var(--accent);font-size:.72rem;font-weight:800;margin-top:2px}
+.day .day-resource{color:#c9d7a8}
+.task-list{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:4px}
+.task-list label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;font-size:.84rem;cursor:pointer}
+.task-list input{accent-color:#aee8c7;width:16px;height:16px;margin:3px 0 0}
+.plan-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.plan-source{color:var(--muted);font-size:.76rem}
+.coach-log{margin-top:12px;font-size:.84rem}
+.coach-log summary{cursor:pointer;color:var(--accent);font-weight:700}
+.coach-log ol{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:7px}
+.coach-log li small{display:block;color:var(--muted);font-size:.74rem}
+@media(max-width:850px){.coach-profile{grid-template-columns:1fr}}

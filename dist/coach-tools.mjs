@@ -5,7 +5,7 @@ import { createSearch } from "./engine/stockfish.mjs";
 import { mountMistakePractice } from "./mistake-practice.mjs";
 
 const coach = window.chessCoach;
-const boardElements = document.querySelectorAll(".board");
+const boardElements = document.querySelectorAll(".board:not(.puzzle-board)");
 boardElements.forEach((board) => {
   mountBoardArrows(board);
   if (board.coachPosition) {
@@ -24,5 +24,8 @@ window.addEventListener("coach:snapshot", () => {
 });
 window.addEventListener("coach:view", ({ detail }) => {
   if (detail !== "maclar") engine.stop();
-  if (detail !== "plan") practice.reset();
+  if (detail === "bulmaca") practice.open();
+  else practice.pause();
 });
+// The report may load before this module; open the puzzle if its view is already showing.
+if (coach.getData() && !document.getElementById("bulmaca").hidden) practice.open();
