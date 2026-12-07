@@ -22,7 +22,7 @@ Yerel dosyalara ve komut satırına erişebilen asistanına şu mesajı verebili
 
 ## Genel bakışta koç yorumu
 
-Genel bakış, yeterli hamle olduğunda son 15 maç ile önceki 15 maçın hata oranlarını oyun evresine göre de karşılaştırır. Aynı kullanıcıya ait mevcut çalışma planı yenilemede korunur. Bir yapay zekâ komutu seçmek istersen yenileme komutunun en sonuna `--coach-command /TAM/YOL/yorum-komutu` ekle. Komut, standart girdiden `instruction` ve `aggregates` içeren UTF-8 JSON okur ve standart çıktıya kısa bir Türkçe yorum yazar. Yapay zekâya yalnızca toplu istatistikler verilir. Kimlik doğrulamayı seçtiğin araç kendi yapılandırmasından yönetir. Aynı maç grubuna yeniden yorum yazdırmak için `--coach-command` seçeneğinden önce `--force-coach` ekle.
+Genel bakış, yeterli hamle olduğunda son 15 maç ile önceki 15 maçın hata oranlarını oyun evresine göre de karşılaştırır. Aynı kullanıcıya ait mevcut çalışma planı ve [koçluk kaydından](kayit-formati.md) gelen koç notu yenilemede korunur. Bir yapay zekâ komutu seçmek istersen yenileme komutunun en sonuna `--coach-command /TAM/YOL/yorum-komutu` ekle. Komut, standart girdiden `instruction` ve `aggregates` içeren UTF-8 JSON okur ve standart çıktıya kısa bir Türkçe yorum yazar. Yapay zekâya yalnızca toplu istatistikler verilir. Kimlik doğrulamayı seçtiğin araç kendi yapılandırmasından yönetir. Aynı maç grubuna yeniden yorum yazdırmak için `--coach-command` seçeneğinden önce `--force-coach` ekle.
 
 ## Sekiz saatte bir yenile
 

@@ -1,4 +1,4 @@
-import { positionFor, variation } from "./engine/position.mjs";
+import { variation } from "./engine/position.mjs";
 import { createSearch } from "./engine/stockfish.mjs";
 
 function scoreLabel(line, fen) {
@@ -12,7 +12,8 @@ function scoreLabel(line, fen) {
   });
 }
 
-export function mountEnginePanel(root, board, getArchive) {
+// getPosition() -> { key, fen, command } of the board, or null. onBest(uci, fen) gets the best move (null to clear).
+export function mountEnginePanel(root, getPosition, onBest = () => {}) {
   const button = root.querySelector("button");
   const depth = root.querySelector("select");
   const status = root.querySelector("[role=status]");
@@ -24,15 +25,15 @@ export function mountEnginePanel(root, board, getArchive) {
   let enabled = false;
 
   let bestMove;
+  let bestFen;
   function markBoard() {
-    if (typeof bestMove === "string" && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(bestMove)) {
-      board.dataset.engineMove = bestMove;
-    } else delete board.dataset.engineMove;
-    board.dispatchEvent(new Event("coach:engine-arrow"));
+    const valid = typeof bestMove === "string" && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(bestMove);
+    onBest(valid ? bestMove : null, bestFen);
   }
 
   function renderLines(lines, fen) {
     bestMove = lines[0]?.pv[0];
+    bestFen = fen;
     markBoard();
     rows.replaceChildren(...lines.flatMap((line) => {
       const moves = variation(fen, line.pv);
@@ -68,22 +69,22 @@ export function mountEnginePanel(root, board, getArchive) {
 
   function queue(force = false) {
     if (!enabled) return;
-    const current = getArchive();
+    const current = getPosition();
     if (!current) {
       stop();
       return;
     }
-    if (!force && contextKey?.game === current.game && contextKey.index === current.index) {
+    if (!force && contextKey === current.key) {
       markBoard();
       return;
     }
-    contextKey = current;
+    contextKey = current.key;
     cancelCurrent();
     const id = generation;
     status.textContent = "Konum hazırlanıyor…";
     pending = setTimeout(async () => {
       try {
-        const position = positionFor(current.game, current.index);
+        const position = current;
         const limit = Number(depth.value);
         status.textContent = "Stockfish çalışıyor…";
         search = createSearch(position, {

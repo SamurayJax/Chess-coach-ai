@@ -1,9 +1,9 @@
-"use strict";
+import { createReplay } from "./replay.mjs";
+import { MISTAKE_CP, userMoves } from "./trainer/queue.mjs";
 
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const labelResult = { win: "Galibiyet", loss: "Mağlubiyet", draw: "Beraberlik" };
-const pieceNames = { k: "şah", q: "vezir", r: "kale", b: "fil", n: "at", p: "piyon" };
 const dates = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const shortDates = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
 const dateLabel = (value, short = false) => (short ? shortDates : dates).format(new Date(value));
@@ -22,12 +22,11 @@ let data;
 let dailyPlan = basePlan;
 let features = [];
 let featureIndex = 0;
-let practiceIndex = 0;
-let featureStep = 0;
-let featureFlip = false;
+let revealed = false;
 let archiveId;
-let archiveStep = 0;
-let archiveFlip = false;
+let archiveLoaded = null;
+let lossReview = false;
+let lastArchiveKey = "";
 let pendingArchive = null;
 let planDone = [];
 
@@ -78,7 +77,7 @@ function setSnapshot(snapshot) {
   data = { ...snapshot, games: [...snapshot.games].sort((a, b) => b.date.localeCompare(a.date)) };
   dailyPlan = Array.isArray(data.plan) && data.plan.length === 7
     && data.plan.every((day) => typeof day?.title === "string" && typeof day?.details === "string")
-    ? data.plan.map((day) => [day.title, day.details]) : basePlan;
+    ? data.plan.map((day) => [day.title, day.details, day.minutes >= 0 ? day.minutes : undefined, day.resource]) : basePlan;
   features = (Array.isArray(data.featured) ? data.featured : []).flatMap((feature) => {
     const game = data.games.find((item) => item.id === feature?.gameId);
     if (!game || !Number.isInteger(feature.ply) || feature.ply <= 0 || feature.ply >= game.frames.length
@@ -87,13 +86,13 @@ function setSnapshot(snapshot) {
     return [{ ...feature, game }];
   });
   featureIndex = 0;
-  featureStep = features.length ? features[0].ply - 1 : 0;
-  featureFlip = features[0]?.game.color === "black";
-  practiceIndex = 0;
+  revealed = false;
   archiveId = data.games[0].id;
-  archiveStep = 0;
-  archiveFlip = data.games[0].color === "black";
+  archiveLoaded = null;
+  lossReview = false;
+  lastArchiveKey = "";
   pendingArchive = null;
+  archivePlayer.reset();
   $("result-filter").value = "all";
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey()) || "[]");
@@ -102,53 +101,88 @@ function setSnapshot(snapshot) {
 }
 
 function storageKey() {
-  return "chess-coach-plan:" + data.username.toLowerCase();
+  // A revised plan starts with a clean checklist. Reports without a coach record keep the old key.
+  const version = Number.isInteger(data.coach?.planVersion) ? ":v" + data.coach.planVersion : "";
+  return "chess-coach-plan:" + data.username.toLowerCase() + version;
 }
 
 function formatPly(ply, san) {
   return Math.ceil(ply / 2) + (ply % 2 ? "." : "…") + san;
 }
 
-function drawBoard(host, game, index, flip, marks = {}) {
-  const position = game.frames[index];
-  const rows = position[0].split("/").map((rank) => Array.from(rank).flatMap((ch) => Number(ch) ? Array(Number(ch)).fill(null) : [ch]));
-  const cells = document.createDocumentFragment();
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      const boardRow = flip ? 7 - row : row;
-      const boardCol = flip ? 7 - col : col;
-      const file = "abcdefgh"[boardCol];
-      const rank = 8 - boardRow;
-      const square = file + rank;
-      const squareEl = element("div", "square" + ((row + col) % 2 ? " dark" : ""));
-      squareEl.dataset.square = square;
-      Object.entries(marks).forEach(([name, move]) => {
-        if (validMove(move) && [move.slice(0, 2), move.slice(2, 4)].includes(square)) squareEl.classList.add(name);
-      });
-      const piece = rows[boardRow][boardCol];
-      if (piece) {
-        const isWhite = piece === piece.toUpperCase();
-        const img = element("img");
-        img.src = "assets/" + (isWhite ? "w" : "b") + piece.toLowerCase() + ".png";
-        img.alt = (isWhite ? "Beyaz " : "Siyah ") + pieceNames[piece.toLowerCase()];
-        img.draggable = false;
-        squareEl.append(img);
-      }
-      if (row === 7) squareEl.append(element("span", "coord file", file));
-      if (col === 0) squareEl.append(element("span", "coord rank", rank));
-      cells.append(squareEl);
+// Badge for the user's mistakes (the frame class or the eval loss, like gameMistakes in trainer/queue.mjs).
+const mistakeCache = new WeakMap();
+function mistakeOf(game, ply) {
+  if (!mistakeCache.has(game)) {
+    const map = new Map();
+    for (const move of userMoves(game)) {
+      const counts = move.loss !== null ? move.loss >= MISTAKE_CP : ["mistake", "blunder"].includes(move.cls);
+      if (!counts) continue;
+      const big = move.cls === "blunder" || (move.cls !== "mistake" && move.loss >= 3 * MISTAKE_CP);
+      map.set(move.ply, big ? { text: "Büyük hata", kind: "blunder" } : { text: "Hata", kind: "mistake" });
     }
+    mistakeCache.set(game, map);
   }
-  const pieces = rows.flatMap((rank, row) => rank.flatMap((piece, col) => {
-    if (!piece) return [];
-    const color = piece === piece.toUpperCase() ? "Beyaz" : "Siyah";
-    return color + " " + pieceNames[piece.toLowerCase()] + " " + "abcdefgh"[col] + (8 - row);
-  }));
-  host.setAttribute("aria-label", "Satranç tahtası. " + pieces.join(", "));
-  host.replaceChildren(cells);
-  host.coachPosition = { game, index, flip, marks };
-  host.dispatchEvent(new CustomEvent("coach:board-drawn", { bubbles: true, detail: host.coachPosition }));
+  return mistakeCache.get(game).get(ply) || null;
 }
+
+function badgesAfter(game, index, lastMove, critical = null) {
+  if (!index || !lastMove) return [];
+  let badge = mistakeOf(game, index);
+  // The critical move always gets a label: the report's class when it has one, else "Hata".
+  if (critical && critical.game === game && critical.ply === index) {
+    badge = game.frames[index - 1][3] === "blunder" ? { text: "Büyük hata", kind: "blunder" } : { text: "Hata", kind: "mistake" };
+  }
+  return badge ? [{ square: lastMove.slice(2, 4), ...badge }] : [];
+}
+
+const sameMove = (uci, best) => best.length > 4 ? uci === best : uci.slice(0, 4) === best;
+const currentFeature = () => features[featureIndex] || null;
+
+const featurePlayer = createReplay({
+  host: $("feature-board"), mount: $("feature-replay"), card: $("feature-card"), label: "Kritik an tahtası",
+  hooks: {
+    hold: (s) => (!s.deneme && s.game === currentFeature()?.game && s.index === currentFeature().ply - 1 ? 2 : 1),
+    judge(s, uci) {
+      const feature = currentFeature();
+      if (!feature || revealed || s.game !== feature.game || s.index !== feature.ply - 1) return null;
+      if (!sameMove(uci, feature.bestUci)) return { verdict: "wrong", message: "Motorun önerisi bu değil. Yeniden dene ya da Çözümü göster." };
+      revealed = true;
+      renderFeatureSide();
+      return { verdict: "right", message: "Doğru. Motorun önerisi de bu." };
+    },
+    decorate(s) {
+      const feature = currentFeature();
+      const atCritical = feature && s.game === feature.game && s.index === feature.ply - 1;
+      return { badges: badgesAfter(s.game, s.index, s.lastMove, feature), best: atCritical && revealed ? feature.bestUci : null };
+    },
+    status(s) {
+      const feature = currentFeature();
+      if (!feature || s.deneme || s.game !== feature.game || s.index !== feature.ply - 1) return null;
+      if (!revealed) return { text: "Kritik an. Sen olsan ne oynardın? Tahtada deneyebilirsin." };
+      return { text: "Motorun önerisi " + formatPly(feature.ply, feature.best) + "." + (s.playing ? "" : " Oynat ile maça devam et.") };
+    },
+  },
+});
+
+const archivePlayer = createReplay({
+  host: $("archive-position"), mount: $("archive-replay"), card: $("archive-card"), label: "Maç arşivi tahtası",
+  hooks: {
+    decorate: (s) => ({ badges: badgesAfter(s.game, s.index, s.lastMove) }),
+    status(s) {
+      if (!lossReview || s.deneme) return null;
+      const losses = data.games.filter((game) => game.result === "loss");
+      const at = losses.indexOf(s.game);
+      if (at < 0) return null;
+      if (s.index < s.last) return s.playing ? { text: "Kaybettiğin maçlar · " + (at + 1) + " / " + losses.length } : null;
+      const next = losses[at + 1];
+      return next
+        ? { text: "Maç bitti.", action: { label: "Sonraki mağlubiyet", run: () => openLoss(next) } }
+        : { text: "Maç bitti. İncelenecek başka mağlubiyet yok." };
+    },
+    onChange: renderArchivePosition,
+  },
+});
 
 function renderOverview() {
   const games = data.games;
@@ -196,7 +230,8 @@ function renderOverview() {
     ? "Analiz, belirgin üstünlük yakaladığın " + reached + " maçın " + notWon + "’unda galibiyet gelmediğini gösteriyor."
     : "Aşağıdaki pozisyonlarda hamle yapmadan önce rakibin cevabını hesapla.";
   renderFeatureOptions();
-  renderFeature();
+  selectFeature(0);
+  renderLossButton();
   drawRating();
 }
 
@@ -211,35 +246,36 @@ function renderFeatureOptions() {
       element("span", "feature-side", sideLabel(feature.game.color)),
     );
     btn.addEventListener("click", () => {
-      featureIndex = idx;
-      featureStep = feature.ply - 1;
-      featureFlip = feature.game.color === "black";
       choices.forEach((choice, i) => choice.setAttribute("aria-pressed", String(i === idx)));
-      renderFeature();
+      selectFeature(idx);
     });
     return btn;
   });
   $("feature-select").replaceChildren(...choices);
 }
 
-function renderFeature() {
-  const feature = features[featureIndex];
+// Plays the chosen critical moment from a short lead-in (up to 4 plies before it).
+function selectFeature(idx) {
+  featureIndex = idx;
+  revealed = false;
+  const feature = currentFeature();
   const game = feature?.game || data.games[0];
-  const step = featureStep;
-  const current = game.frames[step];
-  const isCritical = !!feature && step === feature.ply - 1;
-  const marks = isCritical ? { actual: current[2], best: feature.bestUci } : { last: game.frames[step - 1]?.[2] };
-  drawBoard($("feature-board"), game, step, featureFlip, marks);
   $("feature-match").textContent = data.username + " · " + game.opponent;
   $("feature-meta").textContent = dateLabel(game.date, true) + " · " + sideLabel(game.color) + " · " + labelResult[game.result];
-  $("feature-position").textContent = isCritical ? "Hamle öncesi · " + formatPly(feature.ply, current[1])
-    : (step ? formatPly(step, game.frames[step - 1][1]) + " sonrası" : "Başlangıç konumu");
-  $("feature-prev").disabled = step === 0;
-  $("feature-next").disabled = step === game.frames.length - 1;
-  $("played").textContent = feature ? formatPly(feature.ply, game.frames[feature.ply - 1][1]) : "—";
-  $("best").textContent = feature ? formatPly(feature.ply, feature.best) : "—";
-  $("feature-note").textContent = feature?.note || "Bu raporda açıklamalı kritik pozisyon yok.";
   setLink($("chess-link"), dataLink(game.link));
+  featurePlayer.load(game, feature ? Math.max(0, feature.ply - 1 - 4) : 0);
+  renderFeatureSide();
+}
+
+function renderFeatureSide() {
+  const feature = currentFeature();
+  $("played").textContent = feature ? formatPly(feature.ply, feature.game.frames[feature.ply - 1][1]) : "—";
+  $("best").textContent = !feature ? "—" : revealed ? formatPly(feature.ply, feature.best) : "Gizli";
+  $("best").classList.toggle("hidden-move", Boolean(feature) && !revealed);
+  $("feature-note").textContent = !feature ? "Bu raporda açıklamalı kritik pozisyon yok."
+    : revealed ? feature.note : "Açıklama, çözümle birlikte açılır.";
+  $("feature-reveal").hidden = !feature;
+  $("feature-reveal").textContent = revealed ? "Kritik ana dön" : "Çözümü göster";
 }
 
 function drawRating() {
@@ -312,57 +348,71 @@ function archiveGame() {
   return data.games.find((game) => game.id === archiveId);
 }
 
-function enterGame(game, step = 0) {
+// Loads a game on the archive board. A new game plays from its start unless autoplay is false.
+function enterGame(game, step = 0, { autoplay = true, message = "" } = {}) {
   archiveId = game.id;
-  archiveStep = step;
-  archiveFlip = game.color === "black";
-  renderArchive();
-}
-
-function renderArchive() {
-  const filter = $("result-filter").value;
-  const games = data.games.filter((item) => filter === "all" || item.result === filter);
-  if (!games.length) {
-    $("game-list").replaceChildren(element("p", "empty-message", "Bu sonuçla biten maç yok."));
-    $("archive-position").closest(".archive-board").hidden = true;
-    window.dispatchEvent(new Event("coach:archive-position"));
-    return;
-  }
-  $("archive-position").closest(".archive-board").hidden = false;
-  if (!games.some((game) => game.id === archiveId)) {
-    archiveId = games[0].id;
-    archiveStep = 0;
-    archiveFlip = games[0].color === "black";
-  }
-  const rows = games.map((game) => {
-    const btn = element("button", "game-row");
-    btn.type = "button";
-    btn.setAttribute("aria-pressed", String(game.id === archiveId));
-    const summary = element("span");
-    summary.append(element("b", "", game.opponent), element("small", "", dateLabel(game.date, true) + " · " + sideLabel(game.color)));
-    btn.append(summary, element("span", "result-pill " + game.result, labelResult[game.result]));
-    btn.addEventListener("click", () => {
-      enterGame(game);
-      [...$("game-list").children].find((row) => row.getAttribute("aria-pressed") === "true")?.focus({ preventScroll: true });
-    });
-    return btn;
-  });
-  $("game-list").replaceChildren(...rows);
-  const game = archiveGame();
+  archiveLoaded = game;
+  lastArchiveKey = "";
   $("archive-match").textContent = data.username + " · " + game.opponent;
   $("archive-meta").textContent = [dateLabel(game.date, true), game.opening, labelResult[game.result]].filter(Boolean).join(" · ");
   setLink($("archive-link"), dataLink(game.link));
   const moveControls = game.frames.slice(0, -1).map((frame, index) => {
     const btn = element("button", frame[3] === "blunder" ? "blunder" : "", formatPly(index + 1, frame[1]));
     btn.type = "button";
-    btn.addEventListener("click", () => {
-      archiveStep = index + 1;
-      renderArchivePosition();
-    });
+    btn.addEventListener("click", () => archivePlayer.jump(index + 1));
     return btn;
   });
   $("move-list").replaceChildren(...moveControls);
-  renderArchivePosition();
+  [...$("game-list").children].forEach((row) => row.setAttribute?.("aria-pressed", String(row.dataset.game === game.id)));
+  archivePlayer.load(game, step, { autoplay, message });
+}
+
+// Draws the game list; loads the selected game when it changed (or always, with load options).
+function renderArchive(load = null) {
+  const filter = $("result-filter").value;
+  const games = data.games.filter((item) => filter === "all" || item.result === filter);
+  if (!games.length) {
+    $("game-list").replaceChildren(element("p", "empty-message", "Bu sonuçla biten maç yok."));
+    $("archive-card").hidden = true;
+    archivePlayer.setVisible(false);
+    window.dispatchEvent(new Event("coach:archive-position"));
+    return;
+  }
+  $("archive-card").hidden = false;
+  if (!games.some((game) => game.id === archiveId)) archiveId = games[0].id;
+  const rows = games.map((game) => {
+    const btn = element("button", "game-row");
+    btn.type = "button";
+    btn.dataset.game = game.id;
+    btn.setAttribute("aria-pressed", String(game.id === archiveId));
+    const summary = element("span");
+    summary.append(element("b", "", game.opponent), element("small", "", dateLabel(game.date, true) + " · " + sideLabel(game.color)));
+    btn.append(summary, element("span", "result-pill " + game.result, labelResult[game.result]));
+    btn.addEventListener("click", () => {
+      lossReview = false;
+      enterGame(game);
+      btn.focus({ preventScroll: true });
+    });
+    return btn;
+  });
+  $("game-list").replaceChildren(...rows);
+  if (load) enterGame(archiveGame(), load.step, load);
+  else if (archiveLoaded !== archiveGame()) enterGame(archiveGame());
+  archivePlayer.setVisible(activeTab() === "maclar");
+}
+
+function renderLossButton() {
+  const count = data.games.filter((game) => game.result === "loss").length;
+  $("loss-review").disabled = !count;
+  $("loss-review").textContent = count ? "Kaybettiğin maçları incele" : "Kaybettiğin maç yok";
+  $("loss-review-note").textContent = count ? count + " mağlubiyet, en yeniden başlayarak oynatılır." : "Bu raporda mağlubiyet yok.";
+}
+
+function openLoss(game) {
+  lossReview = true;
+  $("result-filter").value = "loss";
+  archiveId = game.id;
+  renderArchive({ step: 0 });
 }
 
 function evaluationLabel(frame) {
@@ -375,26 +425,28 @@ function evaluationLabel(frame) {
   return "Beyaz açısından · " + (value < 0 ? "−" : "+") + formatted;
 }
 
-function renderArchivePosition() {
-  const game = archiveGame();
-  const last = game.frames[archiveStep - 1];
-  drawBoard($("archive-position"), game, archiveStep, archiveFlip, { last: last?.[2] });
-  $("archive-current").textContent = last ? formatPly(archiveStep, last[1]) + " sonrası" : "Başlangıç konumu";
-  $("archive-prev").disabled = archiveStep === 0;
-  $("archive-next").disabled = archiveStep === game.frames.length - 1;
-  $("evaluation").textContent = evaluationLabel(game.frames[archiveStep]);
-  window.dispatchEvent(new Event("coach:archive-position"));
-  [...$("move-list").children].forEach((btn, idx) => {
-    const active = idx + 1 === archiveStep;
+// Called by the archive player after every change of position or mode.
+function renderArchivePosition(s) {
+  if (!s.game || s.game !== archiveLoaded) return;
+  $("evaluation").textContent = s.deneme ? "Deneme konumu · motor için Konumu analiz et" : evaluationLabel(s.game.frames[s.index]);
+  const list = $("move-list");
+  [...list.children].forEach((btn, idx) => {
+    const active = idx + 1 === s.index;
     btn.classList.toggle("current", active);
     btn.setAttribute("aria-pressed", String(active));
     if (active) {
-      const host = $("move-list");
-      if (btn.offsetTop >= host.offsetTop + host.scrollTop + host.clientHeight || btn.offsetTop < host.offsetTop + host.scrollTop) {
-        host.scrollTop = Math.max(0, btn.offsetTop - host.offsetTop - 5);
-      }
+      // Scroll inside the list only, never the page.
+      const box = list.getBoundingClientRect();
+      const item = btn.getBoundingClientRect();
+      if (item.top < box.top || item.bottom > box.bottom) list.scrollTop += item.top - box.top - 5;
     }
   });
+  if (!s.index) list.scrollTop = 0;
+  const key = s.game.id + ":" + s.index + ":" + s.fen;
+  if (key !== lastArchiveKey) {
+    lastArchiveKey = key;
+    window.dispatchEvent(new Event("coach:archive-position"));
+  }
 }
 
 function renderPlanProgress() {
@@ -403,7 +455,8 @@ function renderPlanProgress() {
 }
 
 function renderPlan() {
-  const days = dailyPlan.map(([title, hint], index) => {
+  renderCoach();
+  const days = dailyPlan.map(([title, hint, minutes, resource], index) => {
     const row = element("label", "day");
     const check = element("input");
     check.type = "checkbox";
@@ -415,6 +468,8 @@ function renderPlan() {
     });
     const note = element("span");
     note.append(element("strong", "", (index + 1) + ". gün · " + title), element("small", "", hint));
+    const extra = [Number.isInteger(minutes) ? minutes + " dk" : "", typeof resource === "string" ? resource : ""].filter(Boolean);
+    if (extra.length) note.append(element("small", "day-meta", extra.join(" · ")));
     row.append(check, note);
     return row;
   });
@@ -422,55 +477,86 @@ function renderPlan() {
   renderPlanProgress();
   $("puzzle-summary").textContent = Number.isFinite(data.puzzleBest)
     ? "Chess.com API bulmaca istatistiğinde kayıtlı en yüksek puan " + data.puzzleBest
-      + ". Tahta alıştırmaları kendi maçlarından seçildi."
-    : "Tahta alıştırmaları rapordaki maçlardan seçildi. Tamamladığın günler bu tarayıcıda saklanır.";
-  renderPractice();
+      + ". Tamamladığın günler bu tarayıcıda saklanır."
+    : "Tamamladığın günler bu tarayıcıda saklanır.";
 }
 
-function renderPractice(revealed = false) {
-  const feature = features[practiceIndex];
-  $("practice-reveal").disabled = !feature;
-  $("practice-next").disabled = features.length < 2;
-  $("practice-board").parentElement.hidden = !feature;
-  $("practice-solution").hidden = !feature || !revealed;
-  $("practice-reveal").setAttribute("aria-expanded", String(!!feature && revealed));
-  $("practice-reveal").textContent = revealed ? "Çözümü gizle" : "Çözümü göster";
-  if (!feature) {
-    $("practice-timing").textContent = "Bu raporda alıştırmaya dönüştürülmüş pozisyon yok.";
-    return;
+function coachLine(label, value) {
+  const row = element("p", "coach-line");
+  row.append(element("b", "", label), document.createTextNode(" " + value));
+  return row;
+}
+
+function renderCoach() {
+  const coach = data.coach && typeof data.coach === "object" && !Array.isArray(data.coach) ? data.coach : null;
+  const hasPlan = dailyPlan !== basePlan;
+  const total = dailyPlan.reduce((sum, day) => sum + (Number.isInteger(day[2]) ? day[2] : 0), 0);
+  $("plan-lead").textContent = total ? "Bu hafta toplam " + total + " dakika."
+    : hasPlan ? "Rapordaki kişisel haftalık plan." : "Bir hafta boyunca, günde 20 dakika.";
+  $("coach-plan").hidden = !coach;
+  if (!coach) return;
+  const tempos = { rapid: "Rapid", blitz: "Blitz", bullet: "Bullet", daily: "Günlük" };
+  const goal = [Object.hasOwn(tempos, coach.tempo) ? tempos[coach.tempo] : "", Number.isInteger(coach.targetRating) ? "hedef " + coach.targetRating : "",
+    Number.isInteger(coach.currentRating?.rating) ? "şu an " + coach.currentRating.rating
+      + (validDate(coach.currentRating.date) ? " (" + dateLabel(coach.currentRating.date, true) + ")" : "") : "",
+    Number.isInteger(coach.weeklyMinutes) ? "haftada " + coach.weeklyMinutes + " dk" : ""].filter(Boolean).join(" · ");
+  $("coach-plan-meta").textContent = "Plan sürümü " + (Number.isInteger(coach.planVersion) ? coach.planVersion : "—")
+    + (validDate(coach.planDate) ? " · " + dateLabel(coach.planDate) : "");
+  const rows = [];
+  if (typeof coach.note === "string") rows.push(element("p", "coach-note", coach.note));
+  if (goal) rows.push(coachLine("Hedef", goal));
+  if (typeof coach.reason === "string") rows.push(coachLine("Bu planın gerekçesi", coach.reason));
+  if (typeof coach.estimate === "string") rows.push(coachLine("Tahmin", coach.estimate));
+  if (typeof coach.nextStep === "string") rows.push(coachLine("Sonraki adım", coach.nextStep));
+  const periods = (Array.isArray(coach.periods) ? coach.periods : []).filter((period) =>
+    typeof period?.name === "string" && typeof period.goal === "string" && typeof period.criterion === "string"
+    && validDate(period.from) && validDate(period.to));
+  if (periods.length) {
+    const list = element("ul", "coach-periods");
+    periods.forEach((period) => {
+      const item = element("li");
+      item.append(element("b", "", period.name), element("small", "", dateLabel(period.from, true) + " – " + dateLabel(period.to)),
+        element("span", "", period.goal), element("span", "coach-criterion", "Geçiş ölçütü · " + period.criterion));
+      list.append(item);
+    });
+    rows.push(list);
   }
-  $("practice-timing").textContent = Math.ceil(feature.ply / 2) + ". hamle · " + sideLabel(feature.game.color)
-    + " oynar · " + (practiceIndex + 1) + " / " + features.length;
-  drawBoard($("practice-board"), feature.game, feature.ply - 1, feature.game.color === "black", revealed ? { best: feature.bestUci } : {});
-  $("practice-solution").textContent = formatPly(feature.ply, feature.best) + " · " + feature.note;
+  $("coach-plan-body").replaceChildren(...rows);
 }
 
 function activeTab() {
   const hash = location.hash.slice(1);
-  if (hash === "hatalar") return "plan";
-  return ["genel", "maclar", "plan"].includes(hash) ? hash : "genel";
+  if (hash === "hatalar") return "antrenman";
+  return ["genel", "maclar", "antrenman", "plan"].includes(hash) ? hash : "genel";
 }
 
 function showTab(scroll = false) {
   if (!data) return;
   const tab = activeTab();
+  // The old puzzle anchor now lives in the Antrenman tab.
+  if (location.hash === "#hatalar") history.replaceState(null, "", "#antrenman");
   all("[data-view]").forEach((section) => { section.hidden = section.id !== tab; });
   all("[data-tab]").forEach((link) => {
     if (link.dataset.tab === tab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  featurePlayer.setVisible(tab === "genel");
   if (tab === "maclar") {
     if (pendingArchive) {
       const feature = pendingArchive;
       pendingArchive = null;
+      lossReview = false;
       $("result-filter").value = "all";
-      enterGame(feature.game, feature.ply - 1);
+      archiveId = feature.game.id;
+      renderArchive({ step: feature.ply - 1, autoplay: false, message: "Kritik an. Oynat ile maçı buradan izle." });
     } else renderArchive();
-  } else if (tab === "plan") renderPlan();
-  else drawRating();
+  } else {
+    archivePlayer.setVisible(false);
+    if (tab === "plan") renderPlan();
+    else drawRating();
+  }
   window.dispatchEvent(new CustomEvent("coach:view", { detail: tab }));
-  if (location.hash === "#hatalar") $("mistake-practice").scrollIntoView?.({ block: "start" });
-  else if (scroll) window.scrollTo(0, 0);
+  if (scroll) window.scrollTo(0, 0);
 }
 
 function prepare(snapshot) {
@@ -482,19 +568,28 @@ function prepare(snapshot) {
   showTab();
 }
 
-$("feature-prev").addEventListener("click", () => { featureStep--; renderFeature(); });
-$("feature-next").addEventListener("click", () => { featureStep++; renderFeature(); });
-$("feature-flip").addEventListener("click", () => { featureFlip = !featureFlip; renderFeature(); });
+$("feature-flip").addEventListener("click", () => featurePlayer.flip());
+$("feature-reveal").addEventListener("click", () => {
+  const feature = currentFeature();
+  if (!feature) return;
+  revealed = true;
+  renderFeatureSide();
+  featurePlayer.jump(feature.ply - 1);
+});
 $("feature-open").addEventListener("click", () => {
   pendingArchive = features[featureIndex] || { game: data.games[0], ply: 1 };
-  location.hash = "maclar";
+  if (location.hash === "#maclar") showTab(true);
+  else location.hash = "maclar";
 });
-$("archive-prev").addEventListener("click", () => { archiveStep--; renderArchivePosition(); });
-$("archive-next").addEventListener("click", () => { archiveStep++; renderArchivePosition(); });
-$("archive-flip").addEventListener("click", () => { archiveFlip = !archiveFlip; renderArchivePosition(); });
-$("result-filter").addEventListener("change", renderArchive);
-$("practice-next").addEventListener("click", () => { practiceIndex = (practiceIndex + 1) % features.length; renderPractice(); });
-$("practice-reveal").addEventListener("click", () => renderPractice($("practice-solution").hidden));
+$("archive-flip").addEventListener("click", () => archivePlayer.flip());
+$("result-filter").addEventListener("change", () => {
+  lossReview = false;
+  renderArchive();
+});
+$("loss-review").addEventListener("click", () => {
+  const first = data?.games.find((game) => game.result === "loss");
+  if (first) openLoss(first);
+});
 window.addEventListener("hashchange", () => showTab(true));
 window.addEventListener("resize", () => { if (data && activeTab() === "genel") drawRating(); });
 let selectedFile = false;
@@ -504,6 +599,7 @@ let lastRefresh = 0;
 function sameReport(a, b) {
   return a?.username === b?.username
     && a?.coachUpdate?.updatedAt === b?.coachUpdate?.updatedAt
+    && a?.coach?.updatedAt === b?.coach?.updatedAt
     && a?.games?.length === b?.games?.length
     && a?.games?.[0]?.id === b?.games?.[0]?.id;
 }
@@ -542,6 +638,8 @@ $("copy-summary").addEventListener("click", async () => {
     ...[...$("stats").children].filter((card) => card.querySelector(".stat-value").textContent !== "—")
       .map((card) => card.querySelector(".stat-label").textContent + ": " + card.querySelector(".stat-value").textContent),
     typeof data.coachUpdate?.text === "string" ? "Son özet: " + data.coachUpdate.text : "",
+    (Number.isInteger(data.coach?.planVersion) ? "Plan sürümü " + data.coach.planVersion + ". " : "")
+      + "Tamamlanan plan günleri: " + ([...new Set(planDone)].sort((a, b) => a - b).map((i) => i + 1).join(", ") || "yok"),
     "Bu verilere dayanarak önümüzdeki hafta için kısa bir çalışma planı yaz.",
   ].filter(Boolean).join("\n");
   try {
@@ -570,13 +668,19 @@ $("report-upload").addEventListener("change", async (event) => {
   }
 });
 
+const archiveShown = () => Boolean(data) && archiveLoaded && archiveLoaded === archiveGame() && !$("archive-card").hidden;
+
 window.chessCoach = {
   getData: () => data,
-  drawBoard,
-  getArchive: () => {
-    const game = data && archiveGame();
-    return game && !$("archive-position").closest(".archive-board").hidden ? { game, index: archiveStep } : null;
+  // index is the game position on the board (where Deneme started while the user tries moves).
+  getArchive: () => (archiveShown() ? { game: archiveLoaded, index: archivePlayer.state().index } : null),
+  setArchiveStep: (step) => {
+    if (!archiveShown() || !Number.isInteger(step) || step < 0 || step >= archiveLoaded.frames.length) return;
+    archivePlayer.jump(step);
   },
+  // For the engine panel: the position on the archive board, Deneme included.
+  getArchivePosition: () => (archiveShown() && activeTab() === "maclar" ? archivePlayer.position() : null),
+  setArchiveEngineMove: (uci, fen) => archivePlayer.setPreview(uci, fen),
 };
 
 async function start() {

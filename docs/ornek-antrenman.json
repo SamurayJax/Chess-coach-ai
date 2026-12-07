@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "username": "ornek_oyuncu",
+  "createdAt": "2026-01-13",
+  "title": "Örnek set · Taş güvenliği",
+  "note": "Kurmaca örnek. Önce iki bulmacayı çöz, sonra İtalyan dersini ve kısa analiz maçını oyna. Son öğe isteğe bağlı bir ceza dersidir.",
+  "level": {
+    "rating": 1100,
+    "source": "kullanici"
+  },
+  "items": [
+    {
+      "id": "ornek-arka-sira",
+      "type": "puzzle",
+      "title": "Arka sıra zayıf",
+      "theme": "Arka sıra matı",
+      "fen": "1r4k1/5ppp/8/8/8/8/1Q3PPP/4R1K1 w - - 0 1",
+      "prompt": "Siyah şahın kaçacak karesi yok. Bunu nasıl kullanırsın?",
+      "solution": [
+        "b2b8"
+      ],
+      "explanation": "Qxb8 hem kaleyi alır hem mat eder: g7, h7 ve f7 piyonları şahın önünü kapatıyor, sekizinci sıra da vezirin kontrolünde."
+    },
+    {
+      "id": "ornek-at-catali",
+      "type": "puzzle",
+      "title": "Şah ve vezire çatal",
+      "theme": "Çatal",
+      "fen": "2q1k3/pp3ppp/8/1N6/8/8/PP3PPP/R5K1 w - - 0 1",
+      "prompt": "Siyah şah ve vezir aynı atın erişebileceği karelerde.",
+      "solution": [
+        "b5d6"
+      ],
+      "explanation": "Nd6+ şah çekerken c8'deki veziri de tehdit eder. Şah kaçınca Nxc8 ile vezir gelir; şah atı geri alsa bile bir kale fazlasıyla kalırsın."
+    },
+    {
+      "id": "ornek-italyan-kizarmis-ciger",
+      "type": "lesson",
+      "title": "İtalyan Açılışı · Kızarmış Ciğer fikri",
+      "theme": "Açılış",
+      "color": "white",
+      "opening": "İtalyan Açılışı · İki At Savunması",
+      "line": [
+        {
+          "move": "e2e4",
+          "comment": "Merkezi tut, fil ve vezire yol aç."
+        },
+        {
+          "move": "e7e5",
+          "comment": "Siyah da merkezde eşit pay ister."
+        },
+        {
+          "move": "g1f3",
+          "comment": "At gelişir ve e5 piyonunu tehdit eder."
+        },
+        {
+          "move": "b8c6",
+          "comment": "Siyah e5'i korur."
+        },
+        {
+          "move": "f1c4",
+          "comment": "Fil, siyahın en zayıf karesi f7'yi hedefler."
+        },
+        {
+          "move": "g8f6",
+          "comment": "İki At Savunması: siyah e4'e baskı yapar."
+        },
+        {
+          "move": "f3g5",
+          "comment": "İkinci saldıran taş da f7'ye bakıyor: at ve fil birlikte."
+        },
+        {
+          "move": "d7d5",
+          "comment": "Siyahın en doğal savunması fil hattını kapatmaktır."
+        },
+        {
+          "move": "e4d5",
+          "comment": "Piyonu al; şimdi d5'teki piyon c4 filinin önünde."
+        },
+        {
+          "move": "f6d5",
+          "comment": "Siyah piyonu atla geri alır. Bu hamle risklidir: f7 yine yalnızca şahla korunuyor."
+        },
+        {
+          "move": "g5f7",
+          "comment": "Kızarmış Ciğer: at f7'ye feda edilir, şah merkeze çekilir."
+        },
+        {
+          "move": "e8f7",
+          "comment": "Siyah atı almak zorunda hisseder."
+        },
+        {
+          "move": "d1f3",
+          "comment": "Vezir şah çeker ve d5'teki ata da baskı yapar."
+        },
+        {
+          "move": "f7e6",
+          "comment": "Şah d5 atını korumak için öne çıkmak zorunda."
+        },
+        {
+          "move": "b1c3",
+          "comment": "d5'e üçüncü baskı. Siyahın şahı merkezde, beyazın saldırısı sürüyor."
+        }
+      ],
+      "then": "engine",
+      "continueMoves": 4,
+      "explanation": "Kızarmış Ciğer fikri, f7'deki tek korunan karenin at ve fille hedeflenmesine dayanır. Siyah 5...Nxd5 yerine 5...Na5 oynarsa bu feda işe yaramaz; o yüzden fikri ezberlemek yerine f7'ye kaç taşın baktığını say."
+    },
+    {
+      "id": "ornek-analiz-maci",
+      "type": "sparring",
+      "title": "Analiz maçı · Fırsatları cezalandır",
+      "theme": "Hata cezalandırma",
+      "color": "white",
+      "opening": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6"
+      ],
+      "opponent": "human",
+      "rating": 1000,
+      "maxMoves": 40,
+      "explanation": "Rakip insan gibi oynar: çoğu hamlesi iyidir, ara sıra dikkatsizlik ya da taş bırakan bir hata yapar ve ne zaman yapacağı belli olmaz. Her hamleden önce rakibin son hamlesinin neyi koruyamadığını kontrol et."
+    },
+    {
+      "id": "ornek-ceza-dersi",
+      "type": "sparring",
+      "title": "Ceza dersi · Bırakılan taşı al",
+      "theme": "Hata cezalandırma",
+      "color": "black",
+      "opening": [
+        "e2e4",
+        "e7e5"
+      ],
+      "opponent": "planted",
+      "rating": 1000,
+      "mistakes": {
+        "every": 3,
+        "minLoss": 200,
+        "maxLoss": 600
+      },
+      "maxMoves": 20,
+      "explanation": "Kısa bir ceza dersi: rakip her üç hamlede bir bilerek taş bırakır. Amaç oyunu kazanmak değil, bırakılan taşı görmek."
+    }
+  ]
+}

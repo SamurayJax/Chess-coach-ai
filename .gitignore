@@ -11,4 +11,9 @@
 .env.*
 __pycache__/
 /.chess-coach/
+satranc-kaydi.json
+satranc-ozeti.md
+antrenman.json
+sonuclar.jsonl
+!/docs/ornek-antrenman.json
 /.venv/

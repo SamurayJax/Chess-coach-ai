@@ -303,7 +303,7 @@ def write_report(
     except (FileNotFoundError, UnicodeError, json.JSONDecodeError):
         old = None
     if isinstance(old, dict) and str(old.get("username", "")).lower() == snapshot["username"].lower():
-        for field, kind in (("plan", list), ("focus", dict)):
+        for field, kind in (("plan", list), ("focus", dict), ("coach", dict)):
             if field not in snapshot and isinstance(old.get(field), kind):
                 snapshot[field] = old[field]
     expected = "configured-command" if command else "local-baseline"

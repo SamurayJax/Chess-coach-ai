@@ -8,10 +8,9 @@
   <title>Chess Coach AI</title>
   <link rel="icon" href="assets/wn.png" type="image/png">
   <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="trainer/trainer.css">
+  <script type="module" src="app.js"></script>
   <script type="module" src="coach-tools.mjs"></script>
-  <link rel="stylesheet" href="mistake-practice.css">
-  <link rel="stylesheet" href="board-arrows.css">
 </head>
 <body>
   <a class="skip" href="#icerik">İçeriğe geç</a>
@@ -21,6 +20,7 @@
       <nav aria-label="Ana menü">
         <a href="#genel" data-tab="genel">Genel bakış</a>
         <a href="#maclar" data-tab="maclar">Maç arşivi</a>
+        <a href="#antrenman" data-tab="antrenman">Antrenman</a>
         <a href="#plan" data-tab="plan">Çalışma planı</a>
       </nav>
       <a class="avatar" id="profile-link" aria-label="Chess.com profili" target="_blank" rel="noopener" hidden></a>
@@ -46,7 +46,7 @@
           <p id="coach-update-text"></p>
         </section>
         <div class="section-head">
-          <div><h2>Kritik anlar</h2><p>Kendi maçlarından seçilen pozisyonları adım adım incele.</p></div>
+          <div><h2>Kritik anlar</h2><p>Maç kendi kendine oynar. Kritik anda dur, kendi hamleni tahtada dene.</p></div>
           <div class="section-actions">
             <button class="text-link" id="copy-summary" type="button">Koçluk özetini kopyala</button>
             <a class="text-link" href="#maclar">Tüm maçlar</a>
@@ -54,14 +54,10 @@
         </div>
         <p id="summary-note" class="refresh-note" role="status"></p>
         <div class="analysis-grid">
-          <div class="card board-card">
+          <div class="card board-card" id="feature-card">
             <div class="board-hd"><div><strong id="feature-match"></strong><small id="feature-meta"></small></div><button id="feature-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
-            <div class="board-wrap"><div class="board" id="feature-board" role="img"></div></div>
-            <div class="board-controls">
-              <button class="small-btn" id="feature-prev" type="button">Önceki</button>
-              <span id="feature-position" aria-live="polite"></span>
-              <button class="small-btn" id="feature-next" type="button">Sonraki</button>
-            </div>
+            <div class="board-wrap"><div class="board" id="feature-board"></div></div>
+            <div class="replay" id="feature-replay"></div>
           </div>
           <div class="card insight-card">
             <div class="insight-heading"><span class="section-label">Haftanın odağı</span><h3 id="focus-title">Üstünlüğü koru</h3><p id="focus-summary"></p></div>
@@ -69,6 +65,7 @@
             <div class="move-detail">
               <div class="move-pair"><div><span>Oynadığın</span><strong id="played"></strong></div><div><span>Stockfish önerisi</span><strong id="best"></strong></div></div>
               <p id="feature-note"></p>
+              <button class="small-btn reveal-btn" id="feature-reveal" type="button">Çözümü göster</button>
             </div>
             <div class="detail-links"><button type="button" class="text-link" id="feature-open">Maçı incele</button><a id="chess-link" href="#" target="_blank" rel="noopener">Chess.com’da aç</a></div>
           </div>
@@ -91,15 +88,18 @@
         <div class="archive-grid">
           <div class="card archive-list-card">
             <div class="list-head"><h2>Maçlar</h2><label class="visually-hidden" for="result-filter">Sonuca göre filtrele</label><select id="result-filter"><option value="all">Tüm sonuçlar</option><option value="win">Galibiyet</option><option value="loss">Mağlubiyet</option><option value="draw">Beraberlik</option></select></div>
+            <div class="loss-review"><button class="small-btn" id="loss-review" type="button">Kaybettiğin maçları incele</button><small id="loss-review-note"></small></div>
             <div id="game-list" class="game-list" aria-label="Maç listesi"></div>
-            <a class="text-link archive-practice" href="#hatalar">Hatalarımdan bulmaca çöz</a>
+            <a class="text-link archive-practice" href="#antrenman">Hatalarımdan bulmaca çöz</a>
           </div>
-          <div class="card board-card archive-board">
+          <div class="card board-card archive-board" id="archive-card">
             <div class="board-hd"><div><strong id="archive-match"></strong><small id="archive-meta"></small></div><button id="archive-flip" class="small-btn" type="button">Tahtayı çevir</button></div>
-            <div class="board-wrap"><div class="board" id="archive-position" role="img"></div></div>
-            <div class="board-controls"><button class="small-btn" id="archive-prev" type="button">Önceki</button><span id="archive-current" aria-live="polite"></span><button class="small-btn" id="archive-next" type="button">Sonraki</button></div>
+            <div class="board-wrap"><div class="board" id="archive-position"></div></div>
+            <div class="replay" id="archive-replay"></div>
             <div class="replay-meta"><span id="evaluation"></span><a class="text-link" id="archive-link" target="_blank" rel="noopener">Chess.com’da aç</a></div>
             <div id="move-list" class="move-list" aria-label="Maç hamleleri"></div>
+            <section id="archive-mistakes" class="archive-mistakes" aria-label="Bu maçın en büyük hataları"></section>
+
             <section class="engine-panel" id="local-engine" aria-label="Tarayıcıda Stockfish">
               <div class="engine-heading">
                 <strong>Tarayıcıda Stockfish</strong>
@@ -116,56 +116,29 @@
           </div>
         </div>
       </section>
+      <section id="antrenman" data-view hidden aria-label="Antrenman">
+        <div id="trainer-root"></div>
+      </section>
       <section id="plan" data-view hidden>
-        <div class="page-hero"><h1>Çalışma planı</h1><p>Bir hafta boyunca, günde 20 dakika.</p></div>
+        <div class="page-hero"><h1>Çalışma planı</h1><p id="plan-lead">Bir hafta boyunca, günde 20 dakika.</p></div>
+        <section id="coach-plan" class="card coach-plan" aria-labelledby="coach-plan-title" hidden>
+          <span class="section-label" id="coach-plan-meta"></span>
+          <h2 id="coach-plan-title">Koç notu</h2>
+          <div id="coach-plan-body"></div>
+        </section>
         <div class="plan-grid">
           <div class="card plan-card">
             <div class="list-head"><h2>Haftalık plan</h2><span id="plan-count" aria-live="polite"></span></div>
             <div class="progress-track" aria-hidden="true"><span id="plan-progress"></span></div>
             <div id="plan-days"></div>
           </div>
-          <div class="card practice-card">
-            <span class="section-label">Kendi maçlarından</span><h2>Tahta alıştırması</h2>
-            <p id="practice-timing"></p>
-            <div class="board-wrap"><div class="board" id="practice-board" role="img"></div></div>
-            <p id="practice-solution" class="solution" hidden></p>
-            <div class="practice-controls"><button class="primary" id="practice-reveal" type="button" aria-expanded="false" aria-controls="practice-solution">Çözümü göster</button><button class="small-btn" id="practice-next" type="button">Sonraki pozisyon</button></div>
+          <div class="card practice-card trainer-link-card">
+            <span class="section-label">Tahtada çalış</span><h2>Antrenman</h2>
+            <p>Hatalarından üretilen bulmacalar, açılış dersleri ve analiz maçları Antrenman sekmesinde. Taşları sürükleyerek oyna, yanlış hamlede rakibin cevabını gör, notlarını tut.</p>
+            <a class="primary" href="#antrenman">Antrenmanı aç</a>
           </div>
         </div>
         <p id="puzzle-summary" class="plan-note"></p>
-        <section id="mistake-practice" class="card practice-card mistake-practice" aria-labelledby="mistake-practice-title">
-          <span class="section-label">Kendi maçlarından</span>
-          <h2 id="mistake-practice-title">Hatalarından bulmaca</h2>
-          <div class="mistake-practice-head">
-            <p data-puzzle-context>Kaybettiğin maçlardan rastgele bir pozisyon seç.</p>
-            <button type="button" class="small-btn" data-puzzle-next>Rastgele bulmaca</button>
-          </div>
-          <div data-puzzle-content hidden>
-            <div class="board-wrap"><div class="board" data-puzzle-board role="img"></div></div>
-            <form data-puzzle-form>
-              <label for="mistake-puzzle-move">Hamlen</label>
-              <div class="mistake-practice-form">
-                <input id="mistake-puzzle-move" data-puzzle-move type="text" maxlength="14" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Nf3 veya g1f3">
-                <button class="primary" data-puzzle-check type="submit">Hamleyi kontrol et</button>
-              </div>
-              <label data-puzzle-promotion-box hidden>Terfi taşı
-                <select data-puzzle-promotion>
-                  <option value="">Taş seç</option><option value="q">Vezir</option><option value="r">Kale</option>
-                  <option value="b">Fil</option><option value="n">At</option>
-                </select>
-              </label>
-            </form>
-            <div class="practice-controls">
-              <button class="small-btn" type="button" data-puzzle-reveal aria-controls="mistake-puzzle-answer" aria-expanded="false">Çözümü göster</button>
-              <button class="small-btn" type="button" data-puzzle-cancel hidden>Analizi durdur</button>
-            </div>
-            <div id="mistake-puzzle-answer" class="solution" data-puzzle-answer hidden>
-              <strong data-puzzle-line></strong>
-              <span data-puzzle-original></span>
-            </div>
-          </div>
-          <p class="mistake-practice-status" role="status" aria-live="polite" data-puzzle-status></p>
-        </section>
       </section>
     </div>
   </main>
